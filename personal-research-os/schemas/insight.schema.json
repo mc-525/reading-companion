@@ -1,0 +1,47 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Insight",
+  "description": "An insight discovered by the system, representing a new understanding or connection",
+  "type": "object",
+  "required": ["id", "created_at", "title", "description"],
+  "properties": {
+    "id": { "type": "string" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "title": { "type": "string" },
+    "description": { "type": "string" },
+    "insight_type": {
+      "type": "string",
+      "enum": ["connection", "pattern", "realization", "question", "contradiction", "synthesis"]
+    },
+    "confidence_level": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "source_ids": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "IDs of notes/reflections/emotions that led to this insight"
+    },
+    "related_life_themes": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "related_research_interests": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "potential_writing_topics": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "follow_up_questions": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "status": {
+      "type": "string",
+      "enum": ["draft", "confirmed", "evolved", "superseded", "archived"]
+    }
+  }
+}

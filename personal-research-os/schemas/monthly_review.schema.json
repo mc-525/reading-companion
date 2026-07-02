@@ -1,0 +1,154 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Monthly Review",
+  "description": "Monthly synthesis of growth, reflection, research, writing, and life theme trends",
+  "type": "object",
+  "required": ["id", "month_start", "month_end", "created_at"],
+  "properties": {
+    "id": { "type": "string" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "month_start": { "type": "string", "format": "date" },
+    "month_end": { "type": "string", "format": "date" },
+    "title": { "type": "string" },
+    "review_status": {
+      "type": "string",
+      "enum": ["draft", "generated", "reviewed", "archived"]
+    },
+    "weekly_reviews_summary": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Summary or key highlights from each weekly review in this month"
+    },
+    "growth_summary": {
+      "type": "object",
+      "properties": {
+        "cognitive_changes": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "skills_improved": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "confidence_level": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "challenges_faced": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "reading_summary": {
+      "type": "object",
+      "properties": {
+        "books_completed": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "articles_or_papers": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "emerging_topics": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "research_summary": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "project_id": { "type": "string" },
+          "project_title": { "type": "string" },
+          "progress_summary": { "type": "string" },
+          "next_step": { "type": "string" }
+        }
+      }
+    },
+    "writing_summary": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "project_id": { "type": "string" },
+          "project_title": { "type": "string" },
+          "progress_summary": { "type": "string" },
+          "next_step": { "type": "string" }
+        }
+      }
+    },
+    "insights_summary": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "life_themes_trends": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "theme": { "type": "string" },
+          "mentions": { "type": "integer" },
+          "importance": { "type": "number" }
+        }
+      }
+    },
+    "emotion_summary": {
+      "type": "object",
+      "properties": {
+        "dominant_emotions": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "emotion_trends": { "type": "string" }
+      }
+    },
+    "value_system_changes": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "knowledge_graph_evolution": {
+      "type": "object",
+      "properties": {
+        "new_entities": { "type": "integer" },
+        "new_connections": { "type": "integer" },
+        "most_connected_entities": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "monthly_highlights": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "monthly_lowlights": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "next_month_focus": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "recommended_readings": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "recommended_research_topics": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "recommended_writing_projects": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "linked_weekly_review_ids": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

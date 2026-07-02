@@ -1,0 +1,213 @@
+@import "tailwindcss";
+
+@plugin "tailwindcss-animate";
+
+/* ─── Morandi Color System ───────────────── */
+:root {
+  --bg-page: #f5f2eb;
+  --bg-card: #ffffff;
+  --bg-hover: #efece4;
+  --bg-soft: #f0ede6;
+
+  --border: #e0dcd2;
+  --border-light: #eae6dc;
+
+  --text: #1a1510;
+  --text-muted: #5a5550;
+  --text-light: #8a8578;
+  --text-white: #ffffff;
+
+  --sage: #9aaba0;
+  --sage-light: #d0ddd0;
+  --sage-dark: #5a7a60;
+
+  --terracotta: #c08060;
+  --terracotta-light: #e0d0c0;
+
+  --sand: #d5c8b8;
+  --sand-light: #e8e0d4;
+
+  --slate: #a0a8a8;
+  --slate-light: #d0d4d0;
+
+  --rose: #c0a0a8;
+  --rose-light: #e0d0d4;
+
+  --lavender: #b8a8c0;
+  --lavender-light: #ddd4e0;
+
+  --amber: #c8b890;
+  --amber-light: #e8e0d0;
+
+  --radius-sm: 0.75rem;
+  --radius-md: 1.25rem;
+  --radius-lg: 1.75rem;
+  --radius-xl: 2rem;
+
+  --shadow-sm: 0 4px 16px rgba(0,0,0,0.03);
+  --shadow-md: 0 8px 32px rgba(0,0,0,0.04);
+  --shadow-lg: 0 12px 48px rgba(0,0,0,0.05);
+}
+
+/* ─── Base ────────────────────────────────── */
+body {
+  background: var(--bg-page);
+  color: var(--text);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Serif heading */
+h1, h2, h3, .heading {
+  font-family: "Georgia", "Noto Serif SC", "Times New Roman", serif;
+}
+
+/* ─── Utilities ───────────────────────────── */
+
+/* Cards */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  transition: all 0.25s ease;
+}
+.card:hover {
+  box-shadow: var(--shadow-lg);
+}
+
+.card-sm {
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  transition: all 0.25s ease;
+}
+.card-sm:hover {
+  box-shadow: var(--shadow-md);
+}
+
+.card-flat {
+  background: var(--bg-soft);
+  border: none;
+  border-radius: var(--radius-md);
+}
+
+/* Buttons */
+.btn-primary {
+  background: var(--sage-dark);
+  color: var(--text-white);
+  border: none;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  font-size: 0.875rem;
+  padding: 0.5rem 1.25rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.btn-primary:hover {
+  opacity: 0.9;
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  padding: 0.5rem 1.25rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.btn-ghost:hover {
+  background: var(--bg-hover);
+}
+
+/* Tags */
+.tag-sage {
+  background: var(--sage-light);
+  color: var(--sage-dark);
+  border-radius: 100px;
+  padding: 0.15rem 0.75rem;
+  font-size: 0.75rem;
+}
+.tag-terracotta {
+  background: color-mix(in srgb, var(--terracotta) 12%, transparent);
+  color: var(--terracotta);
+  border-radius: 100px;
+  padding: 0.15rem 0.75rem;
+  font-size: 0.75rem;
+}
+.tag-lavender {
+  background: color-mix(in srgb, var(--lavender) 12%, transparent);
+  color: var(--lavender);
+  border-radius: 100px;
+  padding: 0.15rem 0.75rem;
+  font-size: 0.75rem;
+}
+.tag-slate {
+  background: color-mix(in srgb, var(--slate) 12%, transparent);
+  color: var(--slate);
+  border-radius: 100px;
+  padding: 0.15rem 0.75rem;
+  font-size: 0.75rem;
+}
+.tag-rose {
+  background: color-mix(in srgb, var(--rose) 12%, transparent);
+  color: var(--rose);
+  border-radius: 100px;
+  padding: 0.15rem 0.75rem;
+  font-size: 0.75rem;
+}
+.tag-amber {
+  background: color-mix(in srgb, var(--amber) 12%, transparent);
+  color: var(--amber);
+  border-radius: 100px;
+  padding: 0.15rem 0.75rem;
+  font-size: 0.75rem;
+}
+.tag-sand {
+  background: color-mix(in srgb, var(--sand) 12%, transparent);
+  color: var(--sand);
+  border-radius: 100px;
+  padding: 0.15rem 0.75rem;
+  font-size: 0.75rem;
+}
+
+/* Inputs */
+input, textarea, select {
+  background: var(--bg-soft);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  color: #3a3530 !important;
+  padding: 0.625rem 1rem;
+  font-size: 0.875rem;
+  outline: none;
+  transition: border-color 0.2s;
+}
+input::placeholder, textarea::placeholder {
+  color: #b0aba0 !important;
+  opacity: 1;
+}
+input:focus, textarea:focus {
+  border-color: var(--sage);
+}
+
+/* Gradient text */
+.gradient-text {
+  background: linear-gradient(135deg, var(--sage-dark), var(--sage));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Shimmer animation for skeletons */
+@keyframes shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }

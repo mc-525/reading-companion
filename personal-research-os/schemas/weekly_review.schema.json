@@ -1,0 +1,206 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Weekly Review",
+  "description": "Weekly synthesis, growth tracking, reflection and planning",
+  "type": "object",
+  "required": ["id", "week_start", "week_end", "created_at"],
+  "properties": {
+    "id": { "type": "string" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "week_start": { "type": "string", "format": "date" },
+    "week_end": { "type": "string", "format": "date" },
+    "title": { "type": "string" },
+    "review_status": {
+      "type": "string",
+      "enum": ["draft", "generated", "reviewed", "archived"]
+    },
+    "activity_summary": {
+      "type": "object",
+      "properties": {
+        "reading_notes_count": { "type": "integer" },
+        "reflections_count": { "type": "integer" },
+        "emotion_logs_count": { "type": "integer" },
+        "insights_count": { "type": "integer" },
+        "research_projects_active": { "type": "integer" },
+        "writing_projects_active": { "type": "integer" }
+      }
+    },
+    "top_books": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "top_videos": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "top_topics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "topic": { "type": "string" },
+          "frequency": { "type": "integer" },
+          "growth_score": { "type": "number" }
+        }
+      }
+    },
+    "life_themes_summary": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "theme": { "type": "string" },
+          "mentions": { "type": "integer" },
+          "importance": { "type": "number" }
+        }
+      }
+    },
+    "emotion_summary": {
+      "type": "object",
+      "properties": {
+        "dominant_emotions": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "emotion_patterns": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "emotion_trends": { "type": "string" }
+      }
+    },
+    "reflection_summary": {
+      "type": "object",
+      "properties": {
+        "major_questions": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "repeated_thoughts": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "belief_changes": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "insight_summary": {
+      "type": "object",
+      "properties": {
+        "top_insights": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "new_connections": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "emerging_patterns": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "research_progress": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "project_id": { "type": "string" },
+          "project_title": { "type": "string" },
+          "progress_summary": { "type": "string" },
+          "next_step": { "type": "string" }
+        }
+      }
+    },
+    "writing_progress": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "project_id": { "type": "string" },
+          "project_title": { "type": "string" },
+          "progress_summary": { "type": "string" },
+          "next_step": { "type": "string" }
+        }
+      }
+    },
+    "knowledge_graph_changes": {
+      "type": "object",
+      "properties": {
+        "new_entities": { "type": "integer" },
+        "new_connections": { "type": "integer" },
+        "most_connected_entities": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "growth_assessment": {
+      "type": "object",
+      "properties": {
+        "key_growth_area": { "type": "string" },
+        "new_understandings": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "growth_challenges": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "confidence_level": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "agent_observations": {
+      "type": "object",
+      "properties": {
+        "reading_analyst": { "type": "string" },
+        "idea_connector": { "type": "string" },
+        "reflection_coach": { "type": "string" },
+        "emotion_companion": { "type": "string" }
+      }
+    },
+    "weekly_highlights": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "weekly_lowlights": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "next_week_focus": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "recommended_readings": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "recommended_research_topics": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "recommended_writing_projects": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "linked_note_ids": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "linked_reflection_ids": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "linked_insight_ids": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

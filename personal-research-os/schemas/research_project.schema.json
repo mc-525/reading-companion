@@ -1,0 +1,65 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Research Project",
+  "description": "A research project trackable by the system",
+  "type": "object",
+  "required": ["id", "title", "status", "created_at"],
+  "properties": {
+    "id": { "type": "string" },
+    "title": { "type": "string" },
+    "status": {
+      "type": "string",
+      "enum": ["forming", "active", "drafting", "paused", "completed", "archived"]
+    },
+    "created_at": { "type": "string", "format": "date-time" },
+    "updated_at": { "type": "string", "format": "date-time" },
+    "priority_level": {
+      "type": "string",
+      "enum": ["A", "B", "C"]
+    },
+    "research_domain": { "type": "string" },
+    "research_questions": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "core_topics": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "literature_review": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "methodology": { "type": "string" },
+    "key_findings": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "next_steps": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "linked_note_ids": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "linked_insight_ids": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "related_writing_project_ids": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "detection_signals": {
+      "type": "object",
+      "properties": {
+        "topic_consistency": { "type": "boolean" },
+        "reading_consistency": { "type": "boolean" },
+        "note_accumulation": { "type": "boolean" },
+        "question_formation": { "type": "boolean" },
+        "writing_intention": { "type": "boolean" }
+      }
+    }
+  }
+}

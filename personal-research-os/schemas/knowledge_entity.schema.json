@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Knowledge Entity",
+  "description": "A knowledge entity in the user's personal knowledge graph",
+  "type": "object",
+  "required": ["id", "name", "entity_type"],
+  "properties": {
+    "id": { "type": "string" },
+    "name": { "type": "string" },
+    "entity_type": {
+      "type": "string",
+      "enum": ["concept", "person", "book", "article", "event", "theory", "theme", "question", "project"]
+    },
+    "aliases": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "description": { "type": "string" },
+    "first_encountered_at": { "type": "string", "format": "date-time" },
+    "mention_count": { "type": "integer" },
+    "source_ids": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "related_entity_ids": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "importance_score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    }
+  }
+}

@@ -1,0 +1,7 @@
+﻿$bmp = New-Object System.Drawing.Bitmap(16,16)
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+$g.Clear([System.Drawing.Color]::FromArgb(255,168,85,247))
+$g.FillEllipse([System.Drawing.Brushes]::White, 2, 2, 12, 12)
+$g.Dispose()
+$icon = [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
+Write-Host ('Icon created: ' + $icon.Size)
