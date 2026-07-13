@@ -668,6 +668,11 @@ export function initDemoFetch() {
         return jsonResponse({ success: true, data: demoAiResponses.chat })
       }
 
+      // ─── 聊天历史（视频/博客） ──────────────────────
+      if (path === "/api/chat-history" && method === "GET") {
+        return jsonResponse({ success: true, data: [] })
+      }
+
       // ─── 快速捕获（quick-capture） ──────────────────
       if (path === "/api/quick-capture" && method === "POST") {
         const body = await parseBody(init)
@@ -758,21 +763,383 @@ export function initDemoFetch() {
         return jsonResponse({ success: true, deleted: id })
       }
 
-      // ─── 博客 / 视频（demo 模式下返回空列表） ───────
-      if (path === "/api/blogs" && method === "GET") {
-        return jsonResponse({ success: true, data: [] })
+      // ─── 视频分析（POST） ───────────────────────────
+      if (path === "/api/video" && method === "POST") {
+        const body = await parseBody(init)
+        const videoUrl = (body.url || "").toString()
+        const note = (body.note || "").toString()
+
+        let platform = "其他"
+        let title = "视频分析结果"
+        if (videoUrl.includes("bilibili") || videoUrl.includes("b23.tv")) {
+          platform = "B站"
+          title = "B站视频分析"
+        } else if (videoUrl.includes("youtube") || videoUrl.includes("youtu.be")) {
+          platform = "YouTube"
+          title = "YouTube视频分析"
+        } else if (videoUrl.includes("douyin") || videoUrl.includes("tiktok")) {
+          platform = "抖音"
+          title = "抖音视频分析"
+        } else if (videoUrl.includes("xiaohongshu")) {
+          platform = "小红书"
+          title = "小红书视频分析"
+        }
+
+        const data = {
+          platform,
+          content_summary: "这段视频围绕「阅读与成长」展开，主讲人分享了如何通过深度阅读构建个人知识体系。核心观点包括：碎片化阅读无法替代深度阅读，知识体系需要刻意构建，以及如何将阅读中的思考转化为行动。视频通过多个真实案例展示了阅读带来的改变，并提供了实用的阅读方法和工具推荐。",
+          core_topics: ["深度阅读", "知识体系", "阅读方法", "个人成长"],
+          key_viewpoints: [
+            "碎片化阅读无法替代深度阅读，后者才能带来真正的认知改变",
+            "知识体系不是被动积累，而是主动构建的结果",
+            "阅读的价值在于思考和实践，而不是数量的积累",
+            "好的阅读方法能大幅提升学习效率",
+          ],
+          key_quotes: [
+            "深度阅读是构建知识体系的基石",
+            "阅读的目的不是获取信息，而是改变自己",
+          ],
+          mind_map:
+            "# 思维导图\n## 核心主题\n- 深度阅读的价值\n## 关键论点\n- 碎片化阅读的局限\n- 知识体系的构建方法\n- 阅读到行动的转化\n## 实用工具\n- 笔记工具\n- 思维导图\n- 阅读计划",
+          deep_questions: ["如何在碎片化时代保持深度阅读？", "知识体系构建需要多长时间？"],
+          further_reading: ["《如何阅读一本书》", "《认知觉醒》", "《卡片笔记写作法》"],
+          emotions_evoked: ["启发", "平静"],
+          timeline: [
+            { time: "00:00", section: "开场", summary: "介绍深度阅读的重要性" },
+            { time: "05:30", section: "核心观点", summary: "碎片化阅读的局限性分析" },
+            { time: "12:00", section: "实践方法", summary: "如何构建知识体系" },
+            { time: "20:00", section: "工具推荐", summary: "实用阅读工具介绍" },
+          ],
+          _meta: {
+            id: `video-${Date.now()}`,
+            url: videoUrl,
+            platform,
+            title,
+            has_transcript: true,
+            created_at: new Date().toISOString(),
+            user_note: note,
+          },
+        }
+        return jsonResponse({
+          success: true,
+          data,
+          emotionAnalysis: {
+            emotion: "启发",
+            emotionDetail: "视频内容引发了对阅读方式的深度思考",
+            response: "这段视频很有价值！深度阅读确实是构建知识体系的基石。建议你可以从今天开始，每天留出30分钟进行深度阅读，慢慢积累。",
+            bookTitle: "如何阅读一本书",
+            bookAuthor: "莫提默·J·艾德勒",
+            bookReason: "这本书系统地介绍了不同层次的阅读方法，非常适合想要提升阅读效率的人。",
+          },
+        })
       }
+
+      // ─── 视频列表（GET） ──────────────────────────────
+      if (path === "/api/video" && method === "GET") {
+        const demoVideos = [
+          {
+            platform: "B站",
+            content_summary: "深度阅读方法分享，如何构建个人知识体系",
+            core_topics: ["深度阅读", "知识体系"],
+            _meta: {
+              id: "video-demo-1",
+              url: "https://www.bilibili.com/video/BV1xx411c7mZ",
+              platform: "B站",
+              title: "深度阅读入门指南",
+              created_at: "2026-07-08T10:00:00.000Z",
+            },
+          },
+          {
+            platform: "YouTube",
+            content_summary: "AI时代的学习方法，如何有效学习",
+            core_topics: ["学习方法", "AI"],
+            _meta: {
+              id: "video-demo-2",
+              url: "https://www.youtube.com/watch?v=abc123",
+              platform: "YouTube",
+              title: "AI时代的高效学习",
+              created_at: "2026-07-05T15:00:00.000Z",
+            },
+          },
+        ]
+        return jsonResponse({ success: true, data: demoVideos })
+      }
+
+      // ─── 博客抓取分析（POST） ─────────────────────────
       if (path === "/api/blogs" && method === "POST") {
-        return jsonResponse({ success: true, data: { id: `blog-${Date.now()}`, createdAt: new Date().toISOString() } })
+        const body = await parseBody(init)
+        const blogUrl = (body.url || "").toString()
+        const note = (body.note || "").toString()
+
+        let platform = "博客"
+        let title = "文章分析结果"
+        if (blogUrl.includes("zhihu")) {
+          platform = "知乎"
+          title = "知乎文章分析"
+        } else if (blogUrl.includes("weibo")) {
+          platform = "微博"
+          title = "微博文章分析"
+        } else if (blogUrl.includes("xiaohongshu")) {
+          platform = "小红书"
+          title = "小红书文章分析"
+        } else if (blogUrl.includes("mp.weixin")) {
+          platform = "微信公众号"
+          title = "微信公众号文章分析"
+        }
+
+        const data = {
+          id: `blog-${Date.now()}`,
+          url: blogUrl,
+          title,
+          platform,
+          content_summary: "这篇文章探讨了「慢生活」在快节奏时代的价值。作者认为，在追求效率的同时，我们需要给自己留出「无用」的时间，让心灵得到休息和滋养。文章通过多个生活实例，展示了慢生活如何帮助人们重新发现生活的美好，提升幸福感。",
+          summary: "文章探讨了慢生活的价值，主张在快节奏时代给自己留出「无用」的时间。",
+          core_topics: ["慢生活", "生活哲学", "幸福感", "自我关怀"],
+          key_viewpoints: [
+            "快节奏不等于高效率，适当的慢才能带来真正的质量",
+            "「无用」的时间不是浪费，而是心灵的滋养",
+            "幸福感来源于对生活的深度体验，而非忙碌",
+            "学会休息是一种重要的能力",
+          ],
+          key_quotes: [
+            "慢下来，是为了更好地出发",
+            "真正的富足，是拥有可以虚度的时间",
+          ],
+          deep_questions: ["如何在忙碌中保持内心的宁静？", "「无用」的时间有哪些价值？"],
+          further_reading: ["《瓦尔登湖》", "《慢慢来，比较快》", "《当下的力量》"],
+          emotions_evoked: ["平静", "反思"],
+          createdAt: new Date().toISOString(),
+        }
+        return jsonResponse({ success: true, data })
       }
+
+      // ─── 博客列表（GET） ──────────────────────────────
+      if (path === "/api/blogs" && method === "GET") {
+        const demoBlogs = [
+          {
+            id: "blog-demo-1",
+            url: "https://zhihu.com/example",
+            title: "慢生活的艺术",
+            platform: "知乎",
+            content_summary: "探讨慢生活在快节奏时代的价值",
+            summary: "慢生活不是懒惰，而是一种智慧",
+            core_topics: ["慢生活", "生活哲学"],
+            createdAt: "2026-07-10T08:00:00.000Z",
+          },
+          {
+            id: "blog-demo-2",
+            url: "https://mp.weixin.qq.com/example",
+            title: "阅读改变人生",
+            platform: "微信公众号",
+            content_summary: "分享阅读带来的认知改变",
+            summary: "阅读是最低成本的自我提升",
+            core_topics: ["阅读", "自我成长"],
+            createdAt: "2026-07-07T12:00:00.000Z",
+          },
+        ]
+        return jsonResponse({ success: true, data: demoBlogs })
+      }
+
+      // ─── 博客删除（DELETE） ───────────────────────────
       if (path === "/api/blogs" && method === "DELETE") {
         return jsonResponse({ success: true, deleted: searchParams.get("id") || "" })
       }
-      if (path === "/api/video" && method === "GET") {
+
+      // ─── 考试中心 AI（POST） ──────────────────────────
+      if (path === "/api/exam" && method === "POST") {
+        const body = await parseBody(init)
+        const action = body.action || ""
+
+        if (action === "generate_points") {
+          const { examType, subjectName } = body.data || {}
+          let mockChapters: any[] = []
+
+          if (examType === "法考" && subjectName === "民法") {
+            mockChapters = [
+              {
+                name: "民法总则",
+                points: [
+                  { title: "民事法律行为的效力", content: "民事法律行为是民事主体通过意思表示设立、变更、终止民事法律关系的行为。其效力分为有效、无效、可撤销、效力待定四种情形。" },
+                  { title: "物权的基本原则", content: "物权法定原则：物权的种类和内容由法律规定。一物一权原则：一个物上只能设立一个所有权。公示原则：物权变动需要通过一定方式向外界表示。" },
+                  { title: "债权与债务", content: "债权是请求特定人为特定行为的权利，债务是债务人应当履行的义务。债权具有相对性，仅对特定债务人有效。" },
+                ],
+              },
+              {
+                name: "物权法",
+                points: [
+                  { title: "所有权的取得", content: "所有权取得分为原始取得和继受取得。原始取得包括生产、先占、添附等；继受取得包括买卖、赠与、继承等。" },
+                  { title: "抵押权", content: "抵押权是债权人对债务人或第三人提供的财产享有的优先受偿权。抵押财产不转移占有，抵押权人在债务人不履行债务时可依法处分抵押物。" },
+                ],
+              },
+            ]
+          } else {
+            mockChapters = [
+              {
+                name: `${subjectName}基础`,
+                points: [
+                  { title: `${subjectName}概述`, content: `${subjectName}是${examType}的重要科目，涉及基础理论和实践应用。学习${subjectName}需要理解核心概念，掌握基本原理。` },
+                  { title: `核心概念`, content: `${subjectName}的核心概念包括：定义、分类、基本原则等。这些概念是理解后续内容的基础。` },
+                ],
+              },
+              {
+                name: `${subjectName}实务`,
+                points: [
+                  { title: `应用技巧`, content: `在实际应用中，${subjectName}需要结合具体案例分析。掌握分析方法和解题思路是关键。` },
+                  { title: `常见问题`, content: `${subjectName}常见问题包括概念混淆、应用错误等。需要通过大量练习来避免这些问题。` },
+                ],
+              },
+            ]
+          }
+
+          return jsonResponse({ success: true, data: { chapters: mockChapters } })
+        }
+
+        if (action === "generate_plan") {
+          const { examType, examDate, dailyGoal, subjects } = body.data || {}
+          const daysLeft = Math.max(1, Math.ceil((new Date(examDate).getTime() - Date.now()) / 86400000))
+          const subjectNames = subjects?.map((s: any) => s.name).join("、") || "各科目"
+
+          return jsonResponse({
+            success: true,
+            data: {
+              plan_summary: `根据你的${examType}备考目标，距离考试还有${daysLeft}天。建议采用「基础巩固→专题突破→模拟冲刺」的三阶段策略，每天保持${dailyGoal}分钟学习时间。`,
+              phases: [
+                {
+                  name: "基础巩固阶段",
+                  duration: `${Math.floor(daysLeft * 0.4)}天`,
+                  goal: `系统梳理${subjectNames}的核心知识点，建立知识框架`,
+                  tasks: ["精读教材和笔记", "完成基础章节练习", "制作思维导图", "定期复习已学内容"],
+                  daily_focus: `${dailyGoal}分钟：40%精读 + 30%练习 + 30%复习`,
+                },
+                {
+                  name: "专题突破阶段",
+                  duration: `${Math.floor(daysLeft * 0.4)}天`,
+                  goal: "针对薄弱环节进行专项训练，提升解题能力",
+                  tasks: ["错题复盘与整理", "专项练习题训练", "真题分类练习", "模拟小测"],
+                  daily_focus: `${dailyGoal}分钟：30%复习 + 50%专项训练 + 20%总结`,
+                },
+                {
+                  name: "模拟冲刺阶段",
+                  duration: `${Math.floor(daysLeft * 0.2)}天`,
+                  goal: "全真模拟考试，调整答题节奏",
+                  tasks: ["完整真题模拟", "错题查漏补缺", "调整作息和心态", "回顾高频考点"],
+                  daily_focus: `${dailyGoal}分钟：60%模拟 + 30%分析 + 10%调整`,
+                },
+              ],
+              daily_schedule: {
+                morning: "上午适合进行需要高度专注的学习，建议安排精读教材、攻克难点知识点。",
+                afternoon: "下午适合进行练习和巩固，建议安排刷题、整理笔记、制作思维导图。",
+                evening: "晚上适合复习和总结，建议回顾当天所学、整理错题、制定次日计划。",
+              },
+              tips: [
+                "每天保持固定的学习时间，建立学习节奏",
+                "定期进行自测，及时发现知识漏洞",
+                "保持充足睡眠，保证学习效率",
+                "遇到困难不要死磕，适当休息后再尝试",
+                "保持积极心态，相信自己的努力",
+              ],
+            },
+          })
+        }
+
+        if (action === "quiz") {
+          const { questionCount, knowledgePoints, uploadedText } = body.data || {}
+          const count = Math.min(questionCount || 5, 10)
+          const questions: any[] = []
+
+          for (let i = 0; i < count; i++) {
+            const types: ("choice" | "fill_blank" | "short_answer")[] = ["choice", "fill_blank", "short_answer"]
+            const type = types[i % types.length]
+
+            if (type === "choice") {
+              questions.push({
+                type: "choice",
+                question: `这是第${i + 1}道选择题：关于学习方法，以下哪项是正确的？`,
+                options: ["A. 只要努力就一定能成功", "B. 掌握正确方法比单纯努力更重要", "C. 学习不需要制定计划", "D. 熬夜学习效率最高"],
+                answer: "B",
+                explanation: "掌握正确的学习方法可以事半功倍，提高学习效率比盲目努力更重要。",
+                knowledge_point: "学习方法",
+              })
+            } else if (type === "fill_blank") {
+              questions.push({
+                type: "fill_blank",
+                question: `这是第${i + 1}道填空题：______是学习的关键，它能帮助我们更好地理解和记忆知识。`,
+                answer: "理解",
+                explanation: "理解是学习的核心，只有真正理解了知识才能灵活运用。",
+                knowledge_point: "学习原理",
+              })
+            } else {
+              questions.push({
+                type: "short_answer",
+                question: `这是第${i + 1}道简答题：简述如何有效复习所学知识。`,
+                answer: "有效复习的方法包括：及时复习、间隔复习、主动回忆、制作思维导图、错题整理等。",
+                explanation: "科学的复习方法能帮助巩固记忆，提高学习效果。",
+                knowledge_point: "复习技巧",
+              })
+            }
+          }
+
+          return jsonResponse({ success: true, data: { questions } })
+        }
+
+        if (action === "extract_from_text") {
+          const { text, extractType } = body.data || {}
+          const questions: any[] = [
+            {
+              question: "从文本中提取的第1道题目内容是什么？",
+              answer: "根据文本内容分析得出",
+              analysis: "这是一道基于文本内容的分析题，需要仔细阅读原文。",
+            },
+            {
+              question: "文本中提到的核心观点是什么？",
+              answer: "核心观点需要从文本中提炼",
+              analysis: "阅读文本时要注意把握主旨和中心思想。",
+            },
+          ]
+          return jsonResponse({ success: true, data: { questions } })
+        }
+
+        if (action === "analyze_weakness") {
+          const { subjects } = body.data || {}
+          const subjectNames = subjects?.map((s: any) => s.name) || ["科目一", "科目二"]
+
+          return jsonResponse({
+            success: true,
+            data: {
+              weakness_summary: "根据你的学习数据和错题记录分析，目前存在以下薄弱环节需要重点关注。",
+              priority_subjects: subjectNames.slice(0, 2),
+              suggestions: [
+                {
+                  area: subjectNames[0] || "科目一",
+                  problem: "基础知识掌握不够牢固，概念理解存在偏差",
+                  action: "建议重新梳理基础知识点，制作概念清单，加强基础题练习",
+                },
+                {
+                  area: subjectNames[1] || "科目二",
+                  problem: "综合应用能力不足，解题思路不够清晰",
+                  action: "建议多做综合练习题，总结解题方法，建立错题本",
+                },
+              ],
+              review_plan: "建议每天安排30分钟复习薄弱科目，优先攻克错题集中的知识点，每周进行一次小测检验效果。",
+            },
+          })
+        }
+
         return jsonResponse({ success: true, data: [] })
       }
-      if (path === "/api/video" && method === "POST") {
-        return jsonResponse({ success: true, data: { id: `video-${Date.now()}`, createdAt: new Date().toISOString() } })
+
+      // ─── 考试中心文件上传 ────────────────────────────
+      if (path === "/api/exam/upload" && method === "POST") {
+        return jsonResponse({
+          success: true,
+          data: {
+            fileName: "demo-study-material.pdf",
+            filePath: `demo-${Date.now()}.pdf`,
+            fileType: "pdf",
+            extractedText: "这是一份示例学习资料的文本内容，包含了考试相关的知识点和练习题。通过阅读这份资料，你可以了解考试的重点内容和答题技巧。",
+            hasText: true,
+          },
+        })
       }
 
       // ─── 其它未匹配的 /api/ 请求：返回通用成功 ──────
