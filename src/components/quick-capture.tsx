@@ -38,6 +38,7 @@ function PineTreeIcon({ className }: { className?: string }) {
 export function QuickCapture() {
   const [open, setOpen] = useState(false)
   const [qcPos, setQcPos] = useState({ x: 16, y: 0 })
+  const [dragging, setDragging] = useState(false)
   const qcRef = useRef<HTMLDivElement | null>(null)
   const qcDrag = useRef({ on: false, ox: 0, oy: 0, moved: false })
   const [content, setContent] = useState("")
@@ -70,27 +71,57 @@ export function QuickCapture() {
   }, [open])
 
   useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect -- 初始化位置需读取 localStorage，SSR 期不可用，必须 effect 内 setState */
     const saved = localStorage.getItem('ys-qc-pos')
-    if (saved) { try { setQcPos(JSON.parse(saved)) } catch {} }
-    else { setQcPos({ x: 16, y: window.innerHeight - 80 }) }
+    if (saved) {
+      try {
+        const pos = JSON.parse(saved)
+        // 如果保存的位置在左侧（与侧边栏重叠），重置到右下角
+        if (pos.x < 60) {
+          const newPos = { x: window.innerWidth - 80, y: window.innerHeight - 80 }
+          setQcPos(newPos)
+          localStorage.setItem('ys-qc-pos', JSON.stringify(newPos))
+        } else {
+          setQcPos(pos)
+        }
+      } catch {
+        setQcPos({ x: window.innerWidth - 80, y: window.innerHeight - 80 })
+      }
+    }
+    else { setQcPos({ x: window.innerWidth - 80, y: window.innerHeight - 80 }) }
+    /* eslint-enable react-hooks/set-state-in-effect */
   }, [])
 
   useEffect(() => {
     const el = qcRef.current; if (!el) return
     const onDown = (e: MouseEvent) => {
       if (e.button !== 0) return
-      if ((e.target as HTMLElement).closest('button')) return
+      // 允许从按钮本身开始拖动，通过 moved 标志区分拖动和点击
       qcDrag.current = { on: true, ox: e.clientX, oy: e.clientY, moved: false }
     }
     const onMove = (e: MouseEvent) => {
       if (!qcDrag.current.on) return
       const dx = e.clientX - qcDrag.current.ox; const dy = e.clientY - qcDrag.current.oy
-      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) qcDrag.current.moved = true
-      setQcPos(prev => ({ x: prev.x + dx, y: prev.y + dy }))
-      qcDrag.current.ox = e.clientX; qcDrag.current.oy = e.clientY
+      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+        if (!qcDrag.current.moved) { qcDrag.current.moved = true; setDragging(true) }
+      }
+      if (qcDrag.current.moved) {
+        setQcPos(prev => {
+          const nx = Math.max(0, Math.min(window.innerWidth - 48, prev.x + dx))
+          const ny = Math.max(0, Math.min(window.innerHeight - 48, prev.y + dy))
+          return { x: nx, y: ny }
+        })
+        qcDrag.current.ox = e.clientX; qcDrag.current.oy = e.clientY
+      }
     }
     const onUp = () => {
-      if (qcDrag.current.on) { qcDrag.current.on = false; if (qcDrag.current.moved) { setQcPos((prev) => { try { localStorage.setItem('ys-qc-pos', JSON.stringify(prev)) } catch {}; return prev }) } }
+      if (qcDrag.current.on) {
+        qcDrag.current.on = false
+        setDragging(false)
+        if (qcDrag.current.moved) {
+          setQcPos((prev) => { try { localStorage.setItem('ys-qc-pos', JSON.stringify(prev)) } catch {}; return prev })
+        }
+      }
     }
     el.addEventListener('mousedown', onDown); window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp)
     return () => { el.removeEventListener('mousedown', onDown); window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp) }
@@ -111,11 +142,11 @@ export function QuickCapture() {
   return (
     <>
       {/* 浮标按钮 - 圆形外环米白色 + 中间松树 */}
-      <div ref={qcRef} className="fixed z-40" style={{ left: qcPos.x + 'px', top: qcPos.y + 'px', cursor: qcDrag.current.on ? 'grabbing' : 'grab' }}>
+      <div ref={qcRef} className="fixed z-40" style={{ left: qcPos.x + 'px', top: qcPos.y + 'px', cursor: dragging ? 'grabbing' : 'grab' }}>
         <button
-          onClick={() => setOpen(true)}
+          onClick={() => { if (!qcDrag.current.moved) setOpen(true) }}
           className="relative flex items-center justify-center rounded-full transition-all duration-300 hover:scale-110 active:scale-95 group"
-          title="随手记 (Ctrl+Shift+K)"
+          title="随手记 (Ctrl+Shift+K) - 可拖动到任意位置"
         >
           {/* 外环 - 米白色 */}
           <div className="absolute inset-0 rounded-full" style={{
@@ -231,13 +262,18 @@ export function QuickCapture() {
                   <div className="w-5 h-5 rounded-full flex items-center justify-center" style={{ background: "var(--sage-dark)" }}>
                     <Check className="h-3 w-3 text-white" />
                   </div>
-                  <span className="text-xs font-medium" style={{ color: "var(--sage-dark)" }}>已化作林间一缕清泉</span>
+                  <span className="text-xs font-medium" style={{ color: "var(--sage-dark)" }}>已归入{CATEGORY_META[result.type].label}</span>
                 </div>
                 <div className="mt-2 flex items-center gap-2">
                   <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${CATEGORY_META[result.type].bg} ${CATEGORY_META[result.type].color}`}>
                     {CATEGORY_META[result.type].emoji} {CATEGORY_META[result.type].label}
                   </span>
-                  <span className="text-xs truncate" style={{ color: "var(--text-muted)" }}>{result.title}</span>
+                  <span className="text-xs truncate flex-1" style={{ color: "var(--text-muted)" }}>{result.title}</span>
+                  <a href={result.type === "reading" ? "/reading" : result.type === "reflection" ? "/reflections" : result.type === "emotion" ? "/emotions" : result.type === "video" ? "/videos" : "/inspiration"}
+                    className="text-xs px-2 py-0.5 rounded-full transition-colors hover:opacity-80"
+                    style={{ background: "var(--sage-dark)", color: "white" }}>
+                    查看 →
+                  </a>
                 </div>
               </div>
             )}

@@ -4,7 +4,7 @@ import { bookshelfInputSchema, validate, ValidationError } from "@/lib/validator
 import fs from "fs"
 import path from "path"
 
-const DATA_DIR = path.join(process.cwd(), "..", "personal-research-os", "data", "books")
+const DATA_DIR = path.join(process.cwd(), "data", "books")
 
 function ensureDir() {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true })
@@ -37,10 +37,11 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = validate(bookshelfInputSchema, await request.json())
+    const raw = await request.json()
 
-    // Also accept filePath and fileName from upload (not in zod schema)
-    const raw = await request.clone().json().catch(() => ({}))
+    // Validate core fields with zod, but pass through extra fields (filePath, fileName)
+    const body = validate(bookshelfInputSchema, raw)
+
     const filePath = (raw as any).filePath || ""
     const fileName = (raw as any).fileName || ""
 

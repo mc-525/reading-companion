@@ -14,6 +14,7 @@ export const STORE_KEYS = {
   ONBOARDING_DONE: "forest-onboarding-done",
   QC_POS: "forest-qc-pos",
   THEME_PREVIEW: "forest-theme-preview",
+  USER_PROFILE: "forest-user-profile",
 } as const
 
 export type StoreKey = (typeof STORE_KEYS)[keyof typeof STORE_KEYS]
@@ -202,4 +203,28 @@ export function getCustomEmotions(): CustomEmotion[] {
 
 export function saveCustomEmotions(emotions: CustomEmotion[]): void {
   setItem(STORE_KEYS.CUSTOM_EMOTIONS, emotions)
+}
+
+// ─── User profile ─────────────────────────────
+
+export interface UserProfile {
+  name: string
+  avatar: string
+  bio: string
+  email: string
+}
+
+export const DEFAULT_USER_PROFILE: UserProfile = {
+  name: "Maggie",
+  avatar: "M",
+  bio: "在知识的田野中漫步",
+  email: "",
+}
+
+export function getUserProfile(): UserProfile {
+  return getItem<UserProfile>(STORE_KEYS.USER_PROFILE, { ...DEFAULT_USER_PROFILE })
+}
+
+export function saveUserProfile(profile: UserProfile): void {
+  setItem(STORE_KEYS.USER_PROFILE, profile)
 }

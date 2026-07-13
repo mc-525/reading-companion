@@ -1,3 +1,5 @@
+import { polishText } from "@/lib/ai-enhance"
+
 const GATEWAY_URL = process.env.GATEWAY_URL || "http://127.0.0.1:18789"
 const GATEWAY_TOKEN = process.env.GATEWAY_TOKEN || "OpenMaggie525"
 const DEEPSEEK_KEY = process.env.DEEPSEEK_API_KEY || ""
@@ -181,35 +183,59 @@ async function callGemini(options: AgentCallOptions): Promise<string> {
 }
 
 export async function callAgent(options: AgentCallOptions): Promise<string> {
+  let raw = ""
   // 第一优先：Gemini 免费 API
   if (GEMINI_KEY) {
     try {
-      return await callGemini(options)
+      raw = await callGemini(options)
     } catch (err) {
       console.warn("Gemini call failed, trying DeepSeek:", err)
     }
   }
 
   // 第二优先：DeepSeek 直连
-  if (DEEPSEEK_KEY) {
+  if (!raw && DEEPSEEK_KEY) {
     try {
-      return await callDirectDeepSeek(options)
+      raw = await callDirectDeepSeek(options)
     } catch (err) {
       console.warn("DeepSeek call failed, trying gateway:", err)
     }
   }
 
   // 最后备选：OpenClaw gateway
-  const gatewayUp = await checkGateway()
-  if (gatewayUp) {
-    try {
-      return await callGateway(options)
-    } catch (err) {
-      console.warn("Gateway call also failed:", err)
+  if (!raw) {
+    const gatewayUp = await checkGateway()
+    if (gatewayUp) {
+      try {
+        raw = await callGateway(options)
+      } catch (err) {
+        console.warn("Gateway call also failed:", err)
+      }
     }
   }
 
-  throw new GatewayOfflineError()
+  if (!raw) throw new GatewayOfflineError()
+
+  // 尝试解析 JSON，对文本字段去 AI 化
+  try {
+    const parsed = JSON.parse(raw)
+    const polishObj = (obj: any): any => {
+      if (typeof obj === "string") return polishText(obj)
+      if (Array.isArray(obj)) return obj.map(polishObj)
+      if (obj && typeof obj === "object") {
+        const out: any = {}
+        for (const [k, v] of Object.entries(obj)) {
+          out[k] = polishObj(v)
+        }
+        return out
+      }
+      return obj
+    }
+    return JSON.stringify(polishObj(parsed))
+  } catch {
+    // 非 JSON，直接对文本去 AI 化
+    return polishText(raw)
+  }
 }
 
 export class GatewayOfflineError extends Error {

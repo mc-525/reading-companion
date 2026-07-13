@@ -1,21 +1,49 @@
-﻿"use client"
+"use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { MessageCircle, ChevronDown } from "lucide-react"
+import { MessageCircle, HelpCircle, X, Palette } from "lucide-react"
+import { ThinkingLoader } from "@/components/loader-scene"
 
-type PetType = "doll" | "cloud" | "fire" | "mushroom" | "flower" | "book"
-type PetState = "idle" | "sleeping" | "happy" | "thinking" | "eating" | "sad"
+type PetType = "octopus" | "cat" | "owl" | "penguin" | "hedgehog" | "giraffe" | "turtle" | "sheep" | "tiger" | "seal" | "fox" | "panda" | "hamster" | "shiba" | "rabbit" | "dragon" | "pig" | "dog" | "koala" | "dinosaur" | "frog" | "deer" | "monkey" | "whale" | "cow" | "lion" | "bear" | "chicken" | "snake" | "squirrel" | "bunny" | "corgi" | "elephant"
+type PetState = "idle" | "sleeping" | "happy" | "thinking" | "eating" | "sad" | "jumping" | "excited" | "curious" | "shy" | "levelup" | "dizzy" | "dancing"
 
 interface PetData { type: PetType; xp: number; level: number; hunger: number; happiness: number; lastFed: number }
 interface ChatMessage { role: "user" | "assistant"; content: string }
 
-const PETS: Record<PetType, { label: string; emoji: string; body: string; dark: string; light: string; blush: string }> = {
-  doll:     { label: "晴天娃娃", emoji: "🧸", body: "#f5f2eb", dark: "#c8bfb0", light: "#ffffff", blush: "#e0d0d4" },
-  cloud:    { label: "小云朵", emoji: "☁️", body: "#e8e4dc", dark: "#c8c4b8", light: "#f5f2eb", blush: "#ddd4e0" },
-  fire:     { label: "小火人", emoji: "🔥", body: "#e0c8b0", dark: "#c08060", light: "#f0d8c0", blush: "#e8c0b0" },
-  mushroom: { label: "小蘑菇", emoji: "🍄", body: "#d0c8b8", dark: "#b0a898", light: "#e8e0d4", blush: "#e0d0d4" },
-  flower:   { label: "小花花", emoji: "🌸", body: "#e8d8d4", dark: "#c0a0a8", light: "#f5e8e4", blush: "#e8d0d8" },
-  book:     { label: "小书本", emoji: "📖", body: "#d8d4c8", dark: "#a09888", light: "#f0ede4", blush: "#e0d8c8" },
+const PETS: Record<PetType, { label: string; emoji: string; size: string }> = {
+  octopus:   { label: "章鱼", emoji: "🐙", size: "text-5xl" },
+  cat:       { label: "小猫", emoji: "🐱", size: "text-5xl" },
+  owl:       { label: "猫头鹰", emoji: "🦉", size: "text-5xl" },
+  penguin:   { label: "企鹅", emoji: "🐧", size: "text-5xl" },
+  hedgehog:  { label: "刺猬", emoji: "🦔", size: "text-5xl" },
+  giraffe:   { label: "长颈鹿", emoji: "🦒", size: "text-5xl" },
+  turtle:    { label: "乌龟", emoji: "🐢", size: "text-5xl" },
+  sheep:     { label: "绵羊", emoji: "🐑", size: "text-5xl" },
+  tiger:     { label: "老虎", emoji: "🐯", size: "text-5xl" },
+  seal:      { label: "海豹", emoji: "🦭", size: "text-5xl" },
+  fox:       { label: "狐狸", emoji: "🦊", size: "text-5xl" },
+  panda:     { label: "熊猫", emoji: "🐼", size: "text-5xl" },
+  hamster:   { label: "仓鼠", emoji: "🐹", size: "text-5xl" },
+  shiba:     { label: "柴犬", emoji: "�", size: "text-5xl" },
+  rabbit:    { label: "兔子", emoji: "�", size: "text-5xl" },
+  dragon:    { label: "小龙", emoji: "🐲", size: "text-5xl" },
+  pig:       { label: "小猪", emoji: "🐷", size: "text-5xl" },
+  dog:       { label: "小狗", emoji: "🐕‍�", size: "text-5xl" },
+  koala:     { label: "考拉", emoji: "�", size: "text-5xl" },
+  dinosaur:  { label: "恐龙", emoji: "🦖", size: "text-5xl" },
+  frog:      { label: "青蛙", emoji: "🐸", size: "text-5xl" },
+  deer:      { label: "小鹿", emoji: "🦌", size: "text-5xl" },
+  monkey:    { label: "猴子", emoji: "�", size: "text-5xl" },
+  whale:     { label: "鲸鱼", emoji: "🐳", size: "text-5xl" },
+  cow:       { label: "奶牛", emoji: "🐮", size: "text-5xl" },
+  lion:      { label: "狮子", emoji: "🦁", size: "text-5xl" },
+  bear:      { label: "小熊", emoji: "🐻", size: "text-5xl" },
+  chicken:   { label: "小鸡", emoji: "🐥", size: "text-5xl" },
+  snake:     { label: "小蛇", emoji: "🐍", size: "text-5xl" },
+  squirrel:  { label: "松鼠", emoji: "�️", size: "text-5xl" },
+  bunny:     { label: "粉兔", emoji: "🐰", size: "text-5xl" },
+  corgi:     { label: "柯基", emoji: "🐶", size: "text-5xl" },
+  elephant:  { label: "小象", emoji: "�", size: "text-5xl" },
 }
 
 const XP_PER_LEVEL = 100
@@ -35,187 +63,184 @@ const IDLE_ACTIONS = [
   { emoji: "🥱", text: "打了个哈欠" }, { emoji: "👀", text: "东张西望" },
   { emoji: "🫣", text: "偷偷看了你一眼" }, { emoji: "🔄", text: "转了个圈" },
   { emoji: "🍃", text: "追着落叶跑" }, { emoji: "🌿", text: "闻了闻花香" },
+  { emoji: "✨", text: "发现了一颗星星" }, { emoji: "💤", text: "眼皮打架了..." },
+]
+
+const HELP_SECTIONS = [
+  {
+    icon: "🌿", title: "关于林间伙伴",
+    items: ["这是你的专属阅读陪伴小宠物", "随你阅读、记录、反思而成长", "饿了要喂食，开心了会跳舞"],
+  },
+  {
+    icon: "🖱️", title: "基础操作",
+    items: ["拖拽：按住小宠物可以拖到任意位置", "点击宠物：打开/关闭聊天面板", "摸摸按钮（🤚）：增加好感度", "喂食按钮（🍓）：选择食物喂养", "跳跃按钮（🐾）：让宠物跳一跳", "换伙伴（🎨）：选择不同的动物", "睡觉按钮（🌙）：让宠物休息"],
+  },
+  {
+    icon: "✋", title: "手势交互",
+    items: ["长按宠物：相当于摸摸，会开心", "双击宠物：会兴奋地跳舞", "快速拖拽：宠物会晕眩转圈", "悬停在宠物上：宠物会注意到你"],
+  },
+  {
+    icon: "📈", title: "成长系统",
+    items: ["阅读书籍 +20 经验", "记录情绪 +10 经验", "写反思 +15 经验", "添加书架 +5 经验", "每100经验升一级", "升级时有庆祝特效"],
+  },
+  {
+    icon: "💬", title: "聊天功能",
+    items: ["点击宠物打开聊天面板", "可以和小伙伴对话", "它会根据心情回复你", "饿了的时候回复会不一样"],
+  },
+  {
+    icon: "❓", title: "常见问题",
+    items: ["Q: 宠物不见了？\nA: 可能被拖到了屏幕边缘，刷新页面即可重置", "Q: 数据会丢失吗？\nA: 不会，数据存在浏览器本地存储中", "Q: 如何换宠物？\nA: 点击🎨按钮选择喜欢的动物"],
+  },
 ]
 
 function loadPetData(): PetData {
-  if (typeof window === "undefined") return { type: "doll", xp: 0, level: 1, hunger: 100, happiness: 80, lastFed: Date.now() }
-  try { const r = localStorage.getItem(STORAGE_KEY); if (r) return JSON.parse(r) } catch {}
-  return { type: "doll", xp: 0, level: 1, hunger: 100, happiness: 80, lastFed: Date.now() }
+  if (typeof window === "undefined") return { type: "octopus", xp: 0, level: 1, hunger: 100, happiness: 80, lastFed: Date.now() }
+  try { const r = localStorage.getItem(STORAGE_KEY); if (r) {
+    const data = JSON.parse(r)
+    if (!PETS[data.type as PetType]) data.type = "octopus"
+    return data
+  } } catch {}
+  return { type: "octopus", xp: 0, level: 1, hunger: 100, happiness: 80, lastFed: Date.now() }
 }
 function savePetData(d: PetData) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(d)) } catch {} }
 
 export function addPetXp(amount: number) {
   if (typeof window === "undefined") return
-  const d = loadPetData(); d.xp += amount
-  while (d.xp >= XP_PER_LEVEL) { d.xp -= XP_PER_LEVEL; d.level += 1 }
-  savePetData(d); window.dispatchEvent(new CustomEvent("pet-xp-update", { detail: d }))
+  const d = loadPetData(); const oldLevel = d.level
+  d.xp += amount
+  let levelUps = 0
+  while (d.xp >= XP_PER_LEVEL) { d.xp -= XP_PER_LEVEL; d.level += 1; levelUps += 1 }
+  savePetData(d); window.dispatchEvent(new CustomEvent("pet-xp-update", { detail: { ...d, levelUps, oldLevel } }))
 }
 export const PET_XP_ACTIONS = { READING: 20, EMOTION: 10, REFLECTION: 15, BOOKSHELF: 5 } as const
 
 const A = `
-@keyframes a0{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
-@keyframes a1{0%,100%{transform:scale(1)}25%,75%{transform:scale(0.9)}50%{transform:scale(1.12)}}
-@keyframes a2{0%,100%{transform:translateY(0)scale(1)}50%{transform:translateY(-1px)scale(0.97)}}
-@keyframes a3{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
-@keyframes a4{0%,100%{transform:rotate(0)scale(1)}25%{transform:rotate(-8deg)scale(1.06)}75%{transform:rotate(8deg)scale(1.06)}}
-@keyframes a5{0%{opacity:1;transform:translateY(0)scale(1)}100%{opacity:0;transform:translateY(-24px)scale(0.2)}}
-@keyframes a6{0%,90%,100%{transform:scaleY(1)}95%{transform:scaleY(0.08)}}
-.n0{animation:a0 2.5s ease-in-out infinite}
-.n1{animation:a2 3.5s ease-in-out infinite}
-.n2{animation:a3 1.8s ease-in-out infinite}
-.n3{animation:a4 0.6s ease-in-out 3}
-.n4{animation:a1 0.35s ease-in-out 4}
-.n5{animation:a5 1s ease-out forwards}
-.n6{animation:a6 2.5s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-8px) rotate(2deg)}}
+@keyframes floatRotate{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-6px) rotate(3deg)}}
+@keyframes bounce{0%,100%{transform:translateY(0) scaleY(1)}40%{transform:translateY(-18px) scaleY(0.95)}50%{transform:translateY(-22px) scaleY(1.02)}60%{transform:translateY(-14px) scaleY(0.98)}80%{transform:translateY(-6px) scaleY(1.01)}}
+@keyframes excited{0%,100%{transform:scale(1) rotate(0deg)}20%{transform:scale(1.12) rotate(-8deg)}40%{transform:scale(1.12) rotate(8deg)}60%{transform:scale(1.12) rotate(-8deg)}80%{transform:scale(1.12) rotate(8deg)}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+@keyframes nod{0%,100%{transform:rotate(0deg)}25%{transform:rotate(-6deg)}75%{transform:rotate(6deg)}}
+@keyframes spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
+@keyframes floatUp{0%{opacity:1; transform:translateY(0) scale(1)}100%{opacity:0; transform:translateY(-30px) scale(0.3)}}
+@keyframes sparkle{0%,100%{opacity:0; transform:scale(0)}50%{opacity:1; transform:scale(1)}}
+@keyframes pulseSoft{0%,100%{opacity:0.4}50%{opacity:0.8}}
+@keyframes bounceIn{0%{transform:scale(0.5); opacity:0}60%{transform:scale(1.1)}100%{transform:scale(1); opacity:1}}
+@keyframes wave{0%{transform:rotate(0deg)}25%{transform:rotate(20deg)}75%{transform:rotate(-20deg)}}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+@keyframes heartbeat{0%,100%{transform:scale(1)}25%{transform:scale(1.15)}50%{transform:scale(1)}75%{transform:scale(1.15)}}
+@keyframes wiggle{0%,100%{transform:rotate(0deg)}25%{transform:rotate(-3deg)}75%{transform:rotate(3deg)}}
+@keyframes hover{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes peek{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px) scale(1.02)}}
+@keyframes roll{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
+@keyframes sleepZ{0%{transform:translateY(0); opacity:1}100%{transform:translateY(-20px) translateX(8px); opacity:0}}
+@keyframes ambientFloat{0%{opacity:0; transform:translateY(0) translateX(0) scale(0.5)}30%{opacity:0.6}100%{opacity:0; transform:translateY(-40px) translateX(var(--dx, 10px)) scale(1)}}
+@keyframes trailFade{0%{opacity:0.8; transform:scale(1)}100%{opacity:0; transform:scale(0.2)}}
+@keyframes dizzySpin{0%,100%{transform:rotate(0deg)}50%{transform:rotate(180deg)}}
+@keyframes danceMove{0%,100%{transform:translateY(0) rotate(-5deg) scale(1)}25%{transform:translateY(-10px) rotate(5deg) scale(1.05)}50%{transform:translateY(0) rotate(-5deg) scale(1)}75%{transform:translateY(-8px) rotate(5deg) scale(1.05)}}
+@keyframes eyeBlink{0%,90%,100%{transform:scaleY(1)}95%{transform:scaleY(0.1)}}
+@keyframes ringPulse{0%{transform:scale(0.8); opacity:0.6}100%{transform:scale(2); opacity:0}}
+
+.f0{animation:float 3s ease-in-out infinite}
+.f1{animation:bounce 0.8s ease-out}
+.f2{animation:excited 0.5s ease-in-out 4}
+.f3{animation:shake 0.5s ease-in-out}
+.f4{animation:nod 1.5s ease-in-out infinite}
+.f5{animation:spin 0.6s linear}
+.f6{animation:floatUp 1.2s ease-out forwards}
+.f7{animation:sparkle 0.6s ease-out}
+.f8{animation:pulseSoft 2s ease-in-out infinite}
+.f9{animation:bounceIn 0.5s ease-out}
+.f10{animation:wave 0.6s ease-in-out 3}
+.f11{animation:breathe 2.5s ease-in-out infinite}
+.f12{animation:heartbeat 0.8s ease-in-out infinite}
+.f13{animation:wiggle 0.6s ease-in-out infinite}
+.f14{animation:hover 2s ease-in-out infinite}
+.f15{animation:peek 1.8s ease-in-out infinite}
+.f16{animation:roll 1.2s linear infinite}
+.f17{animation:sleepZ 2s ease-in-out infinite}
+.f18{animation:floatRotate 2.5s ease-in-out infinite}
+.f19{animation:dizzySpin 0.8s linear infinite}
+.f20{animation:danceMove 0.5s ease-in-out infinite}
+.f21{animation:eyeBlink 4s ease-in-out infinite}
+.f22{animation:ringPulse 1.5s ease-out infinite}
+.f23{animation:ambientFloat 3s ease-out forwards}
+.f24{animation:trailFade 0.6s ease-out forwards}
+
+.sleepMask::after {
+  content: "💤";
+  position: absolute;
+  font-size: 12px;
+  animation: sleepZ 2s ease-in-out infinite;
+}
+
+.pet-shadow {
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 60px;
+  height: 8px;
+  background: radial-gradient(ellipse, rgba(0,0,0,0.15) 0%, transparent 70%);
+  border-radius: 50%;
+  animation: pulseSoft 2s ease-in-out infinite;
+}
 `
 
-// --- SVG components for each pet ---
+interface Particle { id: number; x: number; y: number; color: string; size: number; delay: number }
 
-function DollSVG({ d, sl }: { d: typeof PETS[PetType]; sl: boolean }) {
-  const o = sl ? 0.5 : 1
-  return <g opacity={o}>
-    {/* Body - hanging cloth */}
-    <path d="M34,50 L30,78 Q34,82 38,78 L40,50 Z" fill={d.body} stroke={d.dark} strokeWidth="0.8" />
-    <path d="M66,50 L70,78 Q66,82 62,78 L60,50 Z" fill={d.body} stroke={d.dark} strokeWidth="0.8" />
-    <path d="M36,52 L64,52 L68,80 Q50,85 32,80 Z" fill={d.light} stroke={d.dark} strokeWidth="0.8" />
-    {/* Head - round */}
-    <circle cx="50" cy="32" r="22" fill="#ffffff" stroke={d.dark} strokeWidth="0.8" />
-    {/* Top knot */}
-    <circle cx="50" cy="12" r="4" fill={d.dark} opacity="0.4" />
-    <line x1="50" y1="10" x2="50" y2="20" stroke={d.dark} strokeWidth="0.8" opacity="0.4" />
-    {/* Blush cheeks */}
-    <ellipse cx="36" cy="36" rx="5" ry="3" fill={d.blush} opacity="0.4" />
-    <ellipse cx="64" cy="36" rx="5" ry="3" fill={d.blush} opacity="0.4" />
-  </g>
-}
+function PetEmoji({ type, state, eyeOffset }: { type: PetType; state: PetState; eyeOffset?: { x: number; y: number } }) {
+  const p = PETS[type]
+  const sl = state === "sleeping"
+  const ha = state === "happy" || state === "excited"
+  const sa = state === "sad"
+  const th = state === "thinking"
+  const ea = state === "eating"
+  const ju = state === "jumping"
+  const sh = state === "shy"
+  const cu = state === "curious"
+  const lu = state === "levelup"
+  const dz = state === "dizzy"
+  const da = state === "dancing"
 
-function CloudSVG({ d, sl }: { d: typeof PETS[PetType]; sl: boolean }) {
-  const o = sl ? 0.5 : 1
-  return <g opacity={o}>
-    <circle cx="34" cy="50" r="18" fill={d.body} stroke={d.dark} strokeWidth="0.8" />
-    <circle cx="52" cy="36" r="22" fill={d.body} stroke={d.dark} strokeWidth="0.8" />
-    <circle cx="68" cy="48" r="16" fill={d.body} stroke={d.dark} strokeWidth="0.8" />
-    <circle cx="48" cy="52" r="17" fill={d.light} opacity="0.3" />
-    {/* Tiny cloud details */}
-    <circle cx="44" cy="44" r="12" fill={d.light} opacity="0.2" />
-    {/* Blush */}
-    <ellipse cx="38" cy="42" rx="4" ry="2.5" fill={d.blush} opacity="0.4" />
-    <ellipse cx="62" cy="40" rx="4" ry="2.5" fill={d.blush} opacity="0.4" />
-  </g>
-}
-
-function FireSVG({ d, sl }: { d: typeof PETS[PetType]; sl: boolean }) {
-  const o = sl ? 0.5 : 1
-  return <g opacity={o}>
-    {/* Main flame body */}
-    <path d="M50,10 Q30,38 30,56 Q30,74 50,78 Q70,74 70,56 Q70,38 50,10Z" fill={d.body} stroke={d.dark} strokeWidth="0.8" />
-    {/* Inner flame */}
-    <path d="M50,22 Q40,40 40,52 Q40,64 50,68 Q60,64 60,52 Q60,40 50,22Z" fill={d.light} opacity="0.5" />
-    {/* Core glow */}
-    <ellipse cx="50" cy="55" rx="12" ry="10" fill={d.light} opacity="0.3" />
-    {/* Blush */}
-    <ellipse cx="38" cy="45" rx="4" ry="2.5" fill={d.blush} opacity="0.5" />
-    <ellipse cx="62" cy="45" rx="4" ry="2.5" fill={d.blush} opacity="0.5" />
-  </g>
-}
-
-function MushroomSVG({ d, sl }: { d: typeof PETS[PetType]; sl: boolean }) {
-  const o = sl ? 0.5 : 1
-  return <g opacity={o}>
-    {/* Stem */}
-    <rect x="40" y="46" width="20" height="26" rx="8" fill={d.light} stroke={d.dark} strokeWidth="0.8" />
-    {/* Cap */}
-    <path d="M22,38 Q22,14 50,14 Q78,14 78,38 Z" fill={d.body} stroke={d.dark} strokeWidth="0.8" />
-    {/* Cap inner */}
-    <path d="M28,36 Q28,20 50,20 Q72,20 72,36 Z" fill={d.light} opacity="0.3" />
-    {/* Spots */}
-    <circle cx="38" cy="28" r="4.5" fill={d.light} opacity="0.5" />
-    <circle cx="58" cy="30" r="3.5" fill={d.light} opacity="0.5" />
-    <circle cx="48" cy="22" r="3" fill={d.light} opacity="0.5" />
-    {/* Blush */}
-    <ellipse cx="36" cy="44" rx="4" ry="2.5" fill={d.blush} opacity="0.4" />
-    <ellipse cx="64" cy="44" rx="4" ry="2.5" fill={d.blush} opacity="0.4" />
-  </g>
-}
-
-function FlowerSVG({ d, sl }: { d: typeof PETS[PetType]; sl: boolean }) {
-  const o = sl ? 0.5 : 1
-  return <g opacity={o}>
-    {/* Stem */}
-    <line x1="50" y1="52" x2="50" y2="78" stroke={d.dark} strokeWidth="2" opacity="0.5" />
-    {/* Leaf */}
-    <ellipse cx="40" cy="66" rx="8" ry="4" fill={d.body} stroke={d.dark} strokeWidth="0.5" transform="rotate(-20,40,66)" opacity="0.6" />
-    {/* Petals */}
-    <circle cx="50" cy="30" r="10" fill={d.body} stroke={d.dark} strokeWidth="0.5" />
-    <circle cx="42" cy="24" r="10" fill={d.light} stroke={d.dark} strokeWidth="0.5" opacity="0.7" />
-    <circle cx="58" cy="24" r="10" fill={d.light} stroke={d.dark} strokeWidth="0.5" opacity="0.7" />
-    <circle cx="44" cy="37" r="10" fill={d.light} stroke={d.dark} strokeWidth="0.5" opacity="0.7" />
-    <circle cx="56" cy="37" r="10" fill={d.light} stroke={d.dark} strokeWidth="0.5" opacity="0.7" />
-    {/* Face area - center */}
-    <circle cx="50" cy="31" r="10" fill={d.light} />
-    {/* Blush */}
-    <ellipse cx="44" cy="34" rx="3" ry="2" fill={d.blush} opacity="0.5" />
-    <ellipse cx="56" cy="34" rx="3" ry="2" fill={d.blush} opacity="0.5" />
-  </g>
-}
-
-function BookSVG({ d, sl }: { d: typeof PETS[PetType]; sl: boolean }) {
-  const o = sl ? 0.5 : 1
-  return <g opacity={o}>
-    {/* Book body */}
-    <rect x="28" y="22" width="44" height="52" rx="4" fill={d.body} stroke={d.dark} strokeWidth="1" />
-    {/* Spine */}
-    <line x1="28" y1="22" x2="28" y2="74" stroke={d.dark} strokeWidth="2" opacity="0.5" />
-    {/* Pages edge */}
-    <line x1="32" y1="22" x2="32" y2="74" stroke={d.light} strokeWidth="1" opacity="0.5" />
-    <line x1="34" y1="22" x2="34" y2="74" stroke={d.light} strokeWidth="0.5" opacity="0.3" />
-    {/* Cover detail */}
-    <rect x="34" y="28" width="34" height="20" rx="2" fill={d.light} opacity="0.3" />
-    {/* Bookmark ribbon */}
-    <line x1="50" y1="22" x2="50" y2="14" stroke={d.blush} strokeWidth="2" />
-    <polygon points="48,14 50,20 52,14" fill={d.blush} />
-    {/* Blush */}
-    <ellipse cx="40" cy="48" rx="4" ry="2.5" fill={d.blush} opacity="0.4" />
-    <ellipse cx="60" cy="48" rx="4" ry="2.5" fill={d.blush} opacity="0.4" />
-  </g>
-}
-
-function SpiritSVG({ type, state }: { type: PetType; state: PetState }) {
-  const d = PETS[type]
-  const sl = state === "sleeping"; const sa = state === "sad"
-  const ha = state === "happy"; const ea = state === "eating"; const th = state === "thinking"
-  const cls = sl ? "n1" : sa ? "n2" : ha ? "n3" : ea ? "n4" : "n0"
-
-  const Body = () => {
-    switch (type) {
-      case "doll": return <DollSVG d={d} sl={sl} />
-      case "cloud": return <CloudSVG d={d} sl={sl} />
-      case "fire": return <FireSVG d={d} sl={sl} />
-      case "mushroom": return <MushroomSVG d={d} sl={sl} />
-      case "flower": return <FlowerSVG d={d} sl={sl} />
-      case "book": return <BookSVG d={d} sl={sl} />
-    }
-  }
-
-  const Eyes = () => sl
-    ? <g><path d="M38,34Q42,31 46,34" fill="none" stroke={d.dark} strokeWidth="1.5" strokeLinecap="round" /><path d="M54,34Q58,31 62,34" fill="none" stroke={d.dark} strokeWidth="1.5" strokeLinecap="round" /></g>
-    : sa
-    ? <g><ellipse cx="42" cy="33" rx="3.2" ry="3.8" fill={d.dark} /><ellipse cx="58" cy="33" rx="3.2" ry="3.8" fill={d.dark} /><circle cx="43" cy="31.5" r="1.3" fill="white" /><circle cx="59" cy="31.5" r="1.3" fill="white" /></g>
-    : <g><ellipse cx="42" cy="32" rx="4.5" ry="5.2" fill={d.dark} className="n6" style={{transformOrigin:"42px 32px"}} /><ellipse cx="58" cy="32" rx="4.5" ry="5.2" fill={d.dark} className="n6" style={{transformOrigin:"58px 32px"}} /><circle cx="43.5" cy="30" r="1.8" fill="white" /><circle cx="59.5" cy="30" r="1.8" fill="white" /></g>
-
-  const Mouth = () => ha
-    ? <path d="M44,43Q50,48 56,43" fill="none" stroke={d.dark} strokeWidth="1" strokeLinecap="round" />
-    : sa ? <path d="M44,44Q50,41 56,44" fill="none" stroke={d.dark} strokeWidth="0.9" strokeLinecap="round" />
-    : <path d="M45,43Q50,46 55,43" fill="none" stroke={d.dark} strokeWidth="0.9" strokeLinecap="round" />
-
-  const Nose = () => <ellipse cx="50" cy="39" rx="2.5" ry="2" fill={d.dark} opacity="0.3" />
-  const Zzz = () => sl ? <g fill="#9aaba0" opacity="0.8"><text x="62" y="18" fontSize="7" fontWeight="bold">z</text><text x="70" y="12" fontSize="8" fontWeight="bold">z</text><text x="80" y="5" fontSize="9" fontWeight="bold">z</text></g> : null
-  const Think = () => th ? <g><circle cx="68" cy="18" r="2.5" fill="#b8a8c0" opacity="0.7" /><text x="74" y="14" fontSize="7">💭</text></g> : null
+  let animClass = "f0"
+  if (lu) animClass = "f2"
+  else if (da) animClass = "f20"
+  else if (dz) animClass = "f19"
+  else if (ju) animClass = "f1"
+  else if (ha) animClass = state === "excited" ? "f2" : "f11"
+  else if (sa) animClass = "f3"
+  else if (sl) animClass = "f4"
+  else if (th) animClass = "f4"
+  else if (ea) animClass = "f11"
+  else if (cu) animClass = "f13"
+  else if (sh) animClass = "f15"
 
   return (
-    <svg viewBox="0 0 100 90" className={`w-full h-full drop-shadow-lg ${cls}`}>
-      <Body /><Eyes /><Nose /><Mouth /><Zzz /><Think />
-    </svg>
+    <div className="relative w-full h-full flex items-center justify-center">
+      {sl && <div className="absolute -top-2 right-2 text-sm z-10" style={{animation: 'sleepZ 2s ease-in-out infinite'}}>💤</div>}
+      {th && <div className="absolute -top-1 right-2 text-sm z-10" style={{animation: 'bounceIn 1.5s ease-in-out infinite'}}>💭</div>}
+      {cu && <div className="absolute -top-2 right-2 text-sm z-10" style={{animation: 'sparkle 1s ease-in-out infinite'}}>❓</div>}
+      {lu && <div className="absolute -top-4 left-1/2 -translate-x-1/2 text-xl z-20" style={{animation: 'floatUp 1s ease-out infinite'}}>🎉</div>}
+      {dz && <div className="absolute -top-3 left-1/2 -translate-x-1/2 text-base z-20" style={{animation: 'spin 1s linear infinite'}}>💫</div>}
+      {da && <div className="absolute -top-4 left-1/2 -translate-x-1/2 text-base z-20" style={{animation: 'bounceIn 0.5s ease-in-out infinite'}}>🎵</div>}
+      <div className={`${p.size} ${animClass} select-none drop-shadow-lg`} style={{ filter: sl ? 'brightness(0.85)' : (lu ? 'brightness(1.2) drop-shadow(0 0 10px gold)' : (dz ? 'brightness(0.9) saturate(0.8)' : 'none')) }}>
+        {p.emoji}
+      </div>
+      {/* Eye follower dot - subtle eye tracking effect */}
+      {!sl && !dz && eyeOffset && (
+        <div className="absolute pointer-events-none" style={{
+          left: `calc(50% + ${eyeOffset.x}px)`,
+          top: `calc(45% + ${eyeOffset.y}px)`,
+          width: '4px', height: '4px',
+          borderRadius: '50%',
+          background: 'rgba(0,0,0,0.3)',
+          opacity: 0.5,
+          transition: 'all 0.15s ease-out',
+        }} />
+      )}
+      <div className="pet-shadow" />
+    </div>
   )
 }
 
@@ -223,20 +248,34 @@ export function DesktopPet() {
   const [mounted, setMounted] = useState(false)
   const [petPos, setPetPos] = useState({ x: 0, y: 0 })
   const petDragRef = useRef<HTMLDivElement | null>(null)
-  const petDrag = useRef({ on: false, ox: 0, oy: 0, moved: false })
-  const [pet, setPet] = useState<PetData>({ type: "doll", xp: 0, level: 1, hunger: 100, happiness: 80, lastFed: Date.now() })
+  const petDrag = useRef({ on: false, ox: 0, oy: 0, moved: false, lastTime: 0, vx: 0, vy: 0 })
+  const [pet, setPet] = useState<PetData>({ type: "octopus", xp: 0, level: 1, hunger: 100, happiness: 80, lastFed: Date.now() })
   const [state, setState] = useState<PetState>("idle")
   const [showPanel, setShowPanel] = useState(false)
   const [showTypePicker, setShowTypePicker] = useState(false)
   const [showFoodMenu, setShowFoodMenu] = useState(false)
+  const [showHelp, setShowHelp] = useState(false)
   const [messages, setMessages] = useState<ChatMessage[]>([{ role: "assistant", content: "你来啦！林间的小伙伴等你好久了~ 🌿" }])
   const [input, setInput] = useState("")
   const [sending, setSending] = useState(false)
   const [idleAction, setIdleAction] = useState<{ emoji: string; text: string } | null>(null)
   const [floatingHeart, setFloatingHeart] = useState(false)
+  const [particles, setParticles] = useState<Particle[]>([])
+  const [ambientParticles, setAmbientParticles] = useState<Particle[]>([])
+  const [trailParticles, setTrailParticles] = useState<Particle[]>([])
+  const [eyeOffset, setEyeOffset] = useState({ x: 0, y: 0 })
+  const [isHovered, setIsHovered] = useState(false)
+  const [gestureHint, setGestureHint] = useState<string | null>(null)
+  const [showToyBox, setShowToyBox] = useState(false)
+  const [hoveredToy, setHoveredToy] = useState<string | null>(null)
+  const [showHeaderMenu, setShowHeaderMenu] = useState(false)
   const chatEndRef = useRef<HTMLDivElement>(null)
   const hungerRef = useRef<ReturnType<typeof setInterval>>(null!)
   const idleRef = useRef<ReturnType<typeof setTimeout>>(null!)
+  const longPressRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const clickCountRef = useRef(0)
+  const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const dragSpeedRef = useRef(0)
 
   useEffect(() => {
     setMounted(true)
@@ -260,36 +299,218 @@ export function DesktopPet() {
   }, [])
 
   useEffect(() => {
-    if (pet.hunger < 25 && !["eating", "sleeping", "thinking"].includes(state)) setState("sad")
+    if (pet.hunger < 25 && !["eating", "sleeping", "thinking", "jumping"].includes(state)) setState("sad")
     else if (state === "sad" && pet.hunger >= 25) setState("idle")
   }, [pet.hunger, state])
 
   useEffect(() => { const t = setInterval(() => setPet(loadPetData()), 30000); return () => clearInterval(t) }, [])
-  useEffect(() => { const h = () => setPet(loadPetData()); window.addEventListener("pet-xp-update", h); return () => window.removeEventListener("pet-xp-update", h) }, [])
+  useEffect(() => { 
+    const h = (e: Event) => { 
+      const detail = (e as CustomEvent).detail
+      if (detail?.levelUps && detail.levelUps > 0) {
+        setState("levelup")
+        setMessages(p => [...p, { role: "assistant", content: `🎉 恭喜！我升级到 Lv.${detail.level} 啦！谢谢主人的陪伴~` }])
+        const newParticles: Particle[] = []
+        for (let i = 0; i < 12; i++) {
+          newParticles.push({
+            id: Date.now() + i,
+            x: Math.random() * 60 + 20,
+            y: Math.random() * 40 + 30,
+            color: ["#ffd700", "#ff69b4", "#98fb98", "#87ceeb", "#ffaa00"][Math.floor(Math.random() * 5)],
+            size: Math.random() * 5 + 2,
+            delay: Math.random() * 0.5,
+          })
+        }
+        setParticles(newParticles)
+        setTimeout(() => setParticles([]), 1500)
+        setTimeout(() => setState("excited"), 2000)
+        setTimeout(() => setState("idle"), 4000)
+      }
+      setPet(loadPetData()) 
+    }
+    window.addEventListener("pet-xp-update", h); return () => window.removeEventListener("pet-xp-update", h) 
+  }, [])
   useEffect(() => { chatEndRef.current?.scrollIntoView({ behavior: "smooth" }) }, [messages])
 
+  const createParticles = useCallback(() => {
+    const newParticles: Particle[] = []
+    for (let i = 0; i < 8; i++) {
+      newParticles.push({
+        id: Date.now() + i,
+        x: Math.random() * 60 + 20,
+        y: Math.random() * 40 + 30,
+        color: ["#ffd700", "#ff69b4", "#98fb98", "#87ceeb"][Math.floor(Math.random() * 4)],
+        size: Math.random() * 4 + 2,
+        delay: Math.random() * 0.5,
+      })
+    }
+    setParticles(newParticles)
+    setTimeout(() => setParticles([]), 1500)
+  }, [])
+
+  // Ambient particles - periodic floating sparkles around the pet
+  useEffect(() => {
+    if (!mounted) return
+    const spawnAmbient = () => {
+      if (showPanel || showHelp) return
+      const count = Math.floor(Math.random() * 2) + 1
+      const newAmbient: Particle[] = []
+      for (let i = 0; i < count; i++) {
+        newAmbient.push({
+          id: Date.now() + i + Math.random(),
+          x: Math.random() * 70 + 10,
+          y: Math.random() * 50 + 40,
+          color: ["#ffd700", "#ff69b4", "#98fb98", "#87ceeb", "#fffacd"][Math.floor(Math.random() * 5)],
+          size: Math.random() * 3 + 1.5,
+          delay: 0,
+        })
+      }
+      setAmbientParticles(prev => [...prev, ...newAmbient])
+      setTimeout(() => setAmbientParticles(prev => prev.filter(p => !newAmbient.includes(p))), 3000)
+    }
+    const interval = setInterval(spawnAmbient, 4000 + Math.random() * 3000)
+    return () => clearInterval(interval)
+  }, [mounted, showPanel, showHelp])
+
+  // Eye-following cursor effect
+  useEffect(() => {
+    if (!mounted) return
+    const onMove = (e: MouseEvent) => {
+      const petEl = petDragRef.current
+      if (!petEl) return
+      const rect = petEl.getBoundingClientRect()
+      const cx = rect.left + rect.width / 2
+      const cy = rect.top + rect.height / 2
+      const dx = e.clientX - cx
+      const dy = e.clientY - cy
+      const dist = Math.sqrt(dx * dx + dy * dy)
+      const maxOffset = 6
+      if (dist < 200) {
+        setEyeOffset({
+          x: Math.max(-maxOffset, Math.min(maxOffset, (dx / dist) * maxOffset)),
+          y: Math.max(-maxOffset, Math.min(maxOffset, (dy / dist) * maxOffset * 0.6)),
+        })
+      }
+    }
+    window.addEventListener("mousemove", onMove)
+    return () => window.removeEventListener("mousemove", onMove)
+  }, [mounted])
+
+  // Enhanced drag handler with gesture detection
   useEffect(() => {
     if (!mounted) return; const el = petDragRef.current; if (!el) return
-    const onDown = (e: MouseEvent) => { if ((e.target as HTMLElement).closest("button,input,textarea,a")) return; if (e.button !== 0) return; petDrag.current = { on: true, ox: e.clientX, oy: e.clientY, moved: false } }
-    const onMove = (e: MouseEvent) => { if (!petDrag.current.on) return; const dx = e.clientX - petDrag.current.ox; const dy = e.clientY - petDrag.current.oy; if (Math.abs(dx) > 3 || Math.abs(dy) > 3) petDrag.current.moved = true; setPetPos(prev => ({ x: prev.x + dx, y: prev.y + dy })); petDrag.current.ox = e.clientX; petDrag.current.oy = e.clientY }
-    const onUp = () => { if (petDrag.current.on) { petDrag.current.on = false; if (petDrag.current.moved) { setPetPos((prev) => { try { localStorage.setItem("forest-pet-pos", JSON.stringify(prev)) } catch {}; return prev }) } } }
-    el.addEventListener("mousedown", onDown); window.addEventListener("mousemove", onMove); window.addEventListener("mouseup", onUp)
-    return () => { el.removeEventListener("mousedown", onDown); window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp) }
-  }, [mounted])
+
+    const onDown = (e: MouseEvent) => {
+      if ((e.target as HTMLElement).closest("button,input,textarea,a")) return
+      if (e.button !== 0) return
+      petDrag.current = { on: true, ox: e.clientX, oy: e.clientY, moved: false, lastTime: Date.now(), vx: 0, vy: 0 }
+
+      // Long press detection - 500ms hold without moving = petting
+      longPressRef.current = setTimeout(() => {
+        if (!petDrag.current.moved && petDrag.current.on) {
+          petDrag.current.on = false
+          setState("happy"); setFloatingHeart(true); createParticles()
+          setPet((p) => { const u = { ...p, happiness: Math.min(100, p.happiness + 5) }; savePetData(u); return u })
+          setGestureHint("💕 被摸摸了~")
+          setTimeout(() => setGestureHint(null), 1500)
+          setTimeout(() => { setFloatingHeart(false); setState("idle") }, 2000)
+        }
+      }, 500)
+    }
+
+    const onMove = (e: MouseEvent) => {
+      if (!petDrag.current.on) return
+      const dx = e.clientX - petDrag.current.ox
+      const dy = e.clientY - petDrag.current.oy
+      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+        petDrag.current.moved = true
+        if (longPressRef.current) { clearTimeout(longPressRef.current); longPressRef.current = null }
+      }
+      const now = Date.now()
+      const dt = now - petDrag.current.lastTime
+      if (dt > 0) {
+        petDrag.current.vx = dx / dt
+        petDrag.current.vy = dy / dt
+        const speed = Math.sqrt(petDrag.current.vx ** 2 + petDrag.current.vy ** 2)
+        dragSpeedRef.current = speed
+
+        // Trail particles when dragging
+        if (speed > 0.3 && Math.random() > 0.5) {
+          const trailP: Particle = {
+            id: now + Math.random(),
+            x: Math.random() * 60 + 15,
+            y: Math.random() * 40 + 30,
+            color: ["#ffd700", "#ff69b4", "#98fb98", "#87ceeb"][Math.floor(Math.random() * 4)],
+            size: Math.random() * 3 + 1.5,
+            delay: 0,
+          }
+          setTrailParticles(prev => [...prev.slice(-8), trailP])
+          setTimeout(() => setTrailParticles(prev => prev.filter(p => p.id !== trailP.id)), 600)
+        }
+      }
+      petDrag.current.lastTime = now
+      setPetPos(prev => ({ x: prev.x + dx, y: prev.y + dy }))
+      petDrag.current.ox = e.clientX; petDrag.current.oy = e.clientY
+    }
+
+    const onUp = () => {
+      if (longPressRef.current) { clearTimeout(longPressRef.current); longPressRef.current = null }
+      if (petDrag.current.on) {
+        petDrag.current.on = false
+        if (petDrag.current.moved) {
+          setPetPos((prev) => { try { localStorage.setItem("forest-pet-pos", JSON.stringify(prev)) } catch {}; return prev })
+          // Check drag velocity - if fast, make pet dizzy
+          const speed = dragSpeedRef.current
+          if (speed > 2.5) {
+            setState("dizzy")
+            setGestureHint("💫 好晕啊~")
+            setTimeout(() => setGestureHint(null), 2000)
+            setTimeout(() => setState("idle"), 3000)
+          }
+        }
+      }
+    }
+
+    // Double click detection on the pet body
+    const onDoubleClick = (e: MouseEvent) => {
+      if ((e.target as HTMLElement).closest("button,input,textarea,a")) return
+      e.preventDefault()
+      setState("dancing"); createParticles()
+      setGestureHint("🎵 开心跳舞~")
+      setPet((p) => { const u = { ...p, happiness: Math.min(100, p.happiness + 8) }; savePetData(u); return u })
+      setTimeout(() => setGestureHint(null), 2500)
+      setTimeout(() => setState("excited"), 2500)
+      setTimeout(() => setState("idle"), 4000)
+    }
+
+    el.addEventListener("mousedown", onDown)
+    el.addEventListener("dblclick", onDoubleClick)
+    window.addEventListener("mousemove", onMove)
+    window.addEventListener("mouseup", onUp)
+    return () => {
+      el.removeEventListener("mousedown", onDown)
+      el.removeEventListener("dblclick", onDoubleClick)
+      window.removeEventListener("mousemove", onMove)
+      window.removeEventListener("mouseup", onUp)
+    }
+  }, [mounted, createParticles])
 
   const feed = useCallback((food: FoodItem) => {
     setState("eating"); setShowFoodMenu(false)
     setPet((p) => { const u = { ...p, hunger: Math.min(100, p.hunger + food.hunger), happiness: Math.min(100, p.happiness + food.happiness + 2), lastFed: Date.now() }; savePetData(u); return u })
     setMessages((p) => [...p, { role: "user", content: "喂了 " + food.emoji + " " + food.name }, { role: "assistant", content: food.emoji + " " + food.message + " 💕" }])
-    setFloatingHeart(true); setTimeout(() => setFloatingHeart(false), 1200)
-    setTimeout(() => setState("happy"), 500); setTimeout(() => setState("idle"), 2500)
-  }, [])
+    setFloatingHeart(true); createParticles()
+    setTimeout(() => { setFloatingHeart(false); setState("jumping") }, 600)
+    setTimeout(() => setState("excited"), 1000)
+    setTimeout(() => setState("idle"), 3000)
+  }, [createParticles])
 
   const petPet = useCallback(() => {
-    setState("happy"); setFloatingHeart(true); setTimeout(() => setFloatingHeart(false), 1200)
+    setState("happy"); setFloatingHeart(true); createParticles()
     setPet((p) => { const u = { ...p, happiness: Math.min(100, p.happiness + 5) }; savePetData(u); return u })
-    setTimeout(() => setState("idle"), 2000)
-  }, [])
+    setTimeout(() => setFloatingHeart(false), 1200)
+    setTimeout(() => setState("idle"), 2500)
+  }, [createParticles])
 
   const sendMessage = useCallback(async () => {
     if (!input.trim() || sending) return
@@ -300,17 +521,28 @@ export function DesktopPet() {
       if (!res.ok) throw new Error()
       const json = await res.json()
       setMessages(p => [...p, { role: "assistant", content: json.data?.reply ?? "唔…也不知道说什么了~" }])
-      setState("happy"); setTimeout(() => setState("idle"), 2000)
+      setState("happy"); createParticles(); setTimeout(() => setState("idle"), 2000)
     } catch { setMessages(p => [...p, { role: "assistant", content: "走神了… 林间的风太大了 🍃" }]); setState("idle") }
     finally { setSending(false) }
-  }, [input, sending, messages, pet.hunger])
+  }, [input, sending, messages, pet.hunger, createParticles])
 
   const changeType = useCallback((t: PetType) => {
     const nd = { ...loadPetData(), type: t }; savePetData(nd); setPet(nd)
-    setShowTypePicker(false); setState("happy"); setTimeout(() => setState("idle"), 2000)
+    setShowTypePicker(false); setState("excited"); setTimeout(() => setState("idle"), 2500)
   }, [])
 
   const togglePanel = useCallback(() => { setShowPanel(p => !p); if (showPanel) { setShowTypePicker(false); setShowFoodMenu(false) } }, [showPanel])
+
+  const toggleHelp = useCallback(() => {
+    setShowHelp(h => !h)
+    if (!showHelp) { setShowPanel(false); setShowTypePicker(false); setShowFoodMenu(false) }
+  }, [showHelp])
+
+  const makeJump = useCallback(() => {
+    setState("jumping")
+    setTimeout(() => setState("excited"), 800)
+    setTimeout(() => setState("idle"), 2000)
+  }, [])
 
   if (!mounted) return <style>{A}</style>
 
@@ -319,55 +551,208 @@ export function DesktopPet() {
 
   return (<>
     <style>{A}</style>
-    <div ref={petDragRef} className="fixed z-50 flex-col items-end gap-2" style={{ left: petPos.x + "px", top: petPos.y + "px", cursor: petDrag.current.on ? "grabbing" : "grab" }}>
+    <div ref={petDragRef} className="fixed z-50 flex items-end gap-0" style={{ left: petPos.x + "px", top: petPos.y + "px", cursor: petDrag.current.on ? "grabbing" : "grab" }}>
 
-      {showPanel && (<div className="w-72 h-[28rem] rounded-2xl shadow-2xl flex flex-col overflow-hidden" style={{ background: "var(--bg-card)", border: "1px solid var(--sage-light)" }}>
-        <div className="flex items-center justify-between px-4 py-3 border-b relative overflow-hidden" style={{ background: "linear-gradient(135deg, var(--sage-dark), var(--sage))", borderColor: "var(--sage-light)" }}>
-          <div className="absolute top-0 right-0 w-16 h-16 rounded-full opacity-10" style={{ background: "var(--sage-light)", transform: "translate(30%, -30%)" }} />
-          <div className="flex items-center gap-2 relative z-10"><span className="text-lg">{p.emoji}</span><span className="font-semibold text-sm text-white">{p.label}</span><span className="text-xs px-1.5 py-0.5 rounded-full font-medium" style={{ background: "rgba(255,255,255,0.25)", color: "white" }}>Lv.{pet.level}</span></div>
-          <button onClick={togglePanel} className="text-white/70 hover:text-white transition-colors relative z-10"><ChevronDown className="w-4 h-4" /></button>
-        </div>
-        <div className="px-4 py-2 space-y-1.5 border-b" style={{ background: "var(--bg-soft)", borderColor: "var(--sage-light)" }}>
-          {[
-            { i: "🍓", v: pet.hunger, c: pet.hunger > 60 ? "var(--sage)" : (pet.hunger > 25 ? "var(--amber)" : "var(--terracotta)") },
-            { i: "💗", v: pet.happiness, c: pet.happiness > 60 ? "var(--rose)" : (pet.happiness > 30 ? "var(--terracotta)" : "var(--terracotta)") },
-            { i: "⭐", v: Math.round(pet.xp / XP_PER_LEVEL * 100), c: "var(--sage-dark)" },
-          ].map((s, i) => (
-            <div key={i} className="flex items-center gap-2 text-[10px]">
-              <span>{s.i}</span>
-              <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ background: "var(--bg-hover)" }}>
-                <div className="h-full rounded-full transition-all duration-700" style={{ width: s.v + "%", background: s.c }} />
-              </div>
-              <span className="w-8 text-right" style={{ color: "var(--text-muted)" }}>{i < 2 ? s.v : (pet.xp + "/" + XP_PER_LEVEL)}</span>
+      <div className="relative flex flex-col items-end gap-2">
+        <div className="flex items-end gap-1.5 relative select-none">
+          {/* 宠物本体 */}
+          <div className="relative cursor-grab" onMouseEnter={() => setIsHovered(true)} onMouseLeave={() => setIsHovered(false)}>
+            <div className="w-[64px] h-[72px] relative">
+              <PetEmoji type={pet.type} state={state} eyeOffset={eyeOffset} />
+              {ambientParticles.map(p => (
+                <div key={p.id} className="absolute rounded-full f23 pointer-events-none" style={{ left: p.x + "px", top: p.y + "px", width: p.size + "px", height: p.size + "px", background: p.color, ['--dx' as any]: (Math.random() * 20 - 10) + 'px' }} />
+              ))}
+              {trailParticles.map(p => (
+                <div key={p.id} className="absolute rounded-full f24 pointer-events-none" style={{ left: p.x + "px", top: p.y + "px", width: p.size + "px", height: p.size + "px", background: p.color }} />
+              ))}
+              {particles.map(p => (<div key={p.id} className="absolute rounded-full f6 pointer-events-none" style={{ left: p.x + "px", top: p.y + "px", width: p.size + "px", height: p.size + "px", background: p.color, animationDelay: p.delay + "s" }} />))}
+              {floatingHeart && <span className="absolute -top-0.5 left-1/2 -translate-x-1/2 text-lg f6 pointer-events-none">💕</span>}
             </div>
-          ))}
+            <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full px-2 py-0.5 text-[9px] font-bold shadow-md border whitespace-nowrap opacity-0 hover:opacity-100 transition-opacity" style={{ background: "var(--bg-card)", color: "var(--sage-dark)", borderColor: "var(--sage-light)" }}>Lv.{pet.level}</div>
+          </div>
+
+          {/* 聊天气泡按钮 */}
+          <div className="relative mb-1">
+            <button
+              onClick={togglePanel}
+              className={"w-8 h-8 rounded-xl shadow-md border flex items-center justify-center transition-all " + (showPanel ? "scale-110" : "hover:scale-105")}
+              style={{
+                background: showPanel ? "var(--sage)" : "var(--bg-card)",
+                borderColor: showPanel ? "var(--sage)" : "var(--sage-light)",
+              }}
+              title="聊天"
+            >
+              <MessageCircle className="w-4 h-4" style={{ color: showPanel ? "white" : "var(--sage-dark)" }} />
+            </button>
+            {messages.length > 1 && !showPanel && (
+              <div className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full" style={{ background: "var(--rose)", border: "2px solid var(--bg-card)" }} />
+            )}
+          </div>
+        </div>
+
+        {(idleAction || hungry) && !showPanel && !showHelp && (
+          <div className="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2 rounded-xl shadow-lg border px-2.5 py-1 text-xs flex items-center gap-1.5 animate-in fade-in pointer-events-none z-10 whitespace-nowrap" style={{ background: hungry ? "var(--terracotta-light)" : "var(--bg-card)", borderColor: hungry ? "var(--terracotta)" : "var(--border)", color: hungry ? "var(--terracotta)" : "var(--text)" }}>
+            {hungry ? "🥺 好饿……" : <><span>{idleAction!.emoji}</span> {idleAction!.text}</>}
+          </div>
+        )}
+        {gestureHint && (<div className="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2 rounded-xl shadow-lg border px-3 py-1 text-xs flex items-center gap-1.5 animate-in fade-in zoom-in pointer-events-none z-20 whitespace-nowrap" style={{ background: "var(--lavender-light)", borderColor: "var(--lavender)", color: "var(--lavender)" }}>{gestureHint}</div>)}
+      </div>
+
+      {/* 对话框 - 在聊天按钮旁边 */}
+      {showPanel && (<div className="w-72 h-[28rem] rounded-2xl shadow-2xl flex flex-col overflow-visible ml-2" style={{ background: "var(--bg-card)", border: "1px solid var(--sage-light)", animation: 'bounceIn 0.2s ease-out' }}>
+        <div className="px-4 py-3 border-b relative overflow-visible rounded-t-2xl" style={{ background: "linear-gradient(135deg, var(--sage-dark), var(--sage))", borderColor: "var(--sage-light)" }}>
+          <div className="absolute top-0 right-0 w-16 h-16 rounded-full opacity-10" style={{ background: "var(--sage-light)", transform: "translate(30%, -30%)" }} />
+          <div className="flex items-center justify-between relative z-10">
+            <div className="flex items-center gap-2 relative">
+              <div className="relative">
+                <button
+                  onClick={() => setShowHeaderMenu(p => !p)}
+                  className={"text-lg transition-all " + (showHeaderMenu ? "scale-110" : "hover:scale-105")}
+                  title="功能菜单"
+                >
+                  {p.emoji}
+                </button>
+                {showHeaderMenu && (
+                  <div className="absolute top-1/2 right-full -translate-y-1/2 z-[100]" style={{ animation: 'bounceIn 0.2s ease-out' }}>
+                    <div className="relative" style={{ width: '180px', height: '180px' }}>
+                      {[
+                        { key: "feed", icon: "🍓", label: "喂食", angle: -55, onClick: () => { setShowFoodMenu(p => !p); setShowTypePicker(false); setShowHelp(false) }, active: showFoodMenu, urgent: pet.hunger < 25 },
+                        { key: "pet", icon: "🤚", label: "摸摸", angle: -33, onClick: () => { petPet(); setShowHeaderMenu(false) }, active: false, urgent: false },
+                        { key: "jump", icon: "🐾", label: "让它跳", angle: -11, onClick: () => { makeJump(); setShowHeaderMenu(false) }, active: false, urgent: false },
+                        { key: "type", icon: "🎨", label: "换伙伴", angle: 11, onClick: () => { setShowTypePicker(p => !p); setShowFoodMenu(false); setShowHelp(false) }, active: showTypePicker, urgent: false },
+                        { key: "sleep", icon: "🌙", label: state === "sleeping" ? "唤醒" : "睡觉", angle: 33, onClick: () => { setState(s => s === "sleeping" ? "idle" : "sleeping"); setShowHeaderMenu(false) }, active: state === "sleeping", urgent: false },
+                        { key: "help", icon: "❓", label: "帮助", angle: 55, onClick: () => { setShowHelp(p => !p); setShowFoodMenu(false); setShowTypePicker(false) }, active: showHelp, urgent: false },
+                      ].map((toy, i) => {
+                        const rad = (toy.angle * Math.PI) / 180
+                        const radius = 70
+                        const x = -15 - Math.cos(rad) * radius
+                        const y = Math.sin(rad) * radius
+                        return (
+                          <div key={toy.key} className="absolute" style={{
+                            left: `calc(100% + ${x}px)`,
+                            top: `calc(50% + ${y}px - 14px)`,
+                            animationDelay: `${i * 0.03}s`,
+                            animation: 'bounceIn 0.2s ease-out both',
+                          }}>
+                            <button
+                              onClick={(e) => { e.stopPropagation(); toy.onClick() }}
+                              className={"w-7 h-7 rounded-full shadow-md border flex items-center justify-center text-xs transition-all hover:scale-110 " + (toy.urgent ? "animate-bounce" : "")}
+                              style={{
+                                background: toy.active ? "var(--sage-light)" : toy.urgent ? "var(--terracotta-light)" : "var(--bg-card)",
+                                borderColor: toy.active ? "var(--sage)" : toy.urgent ? "var(--terracotta)" : "var(--border)",
+                              }}
+                              onMouseEnter={() => setHoveredToy(toy.key)}
+                              onMouseLeave={() => setHoveredToy(null)}
+                            >
+                              {toy.icon}
+                            </button>
+                            {hoveredToy === toy.key && !showFoodMenu && !showTypePicker && !showHelp && (
+                              <div className="absolute right-full top-1/2 -translate-y-1/2 mr-1 rounded-md shadow-md border px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap pointer-events-none z-40" style={{ background: "var(--bg-card)", borderColor: "var(--border-light)", color: "var(--text)", animation: 'bounceIn 0.15s ease-out' }}>
+                                {toy.label}
+                              </div>
+                            )}
+                            {/* 食物菜单 - 在喂食按钮左侧 */}
+                            {toy.key === 'feed' && showFoodMenu && (
+                              <div className="absolute right-full top-1/2 -translate-y-1/2 mr-2 rounded-2xl shadow-2xl p-3 min-w-[200px]" style={{ background: "var(--bg-card)", border: "1px solid var(--sage-light)", animation: 'bounceIn 0.2s ease-out' }}>
+                                <p className="text-xs font-medium mb-2 text-center" style={{ color: "var(--sage-dark)" }}>林间美味 🍽️</p>
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  {FOODS.map(f => (<button key={f.name} onClick={(e) => { e.stopPropagation(); feed(f) }} className="flex items-center gap-2 rounded-xl px-2 py-1.5 text-sm transition-colors text-left" style={{ color: "var(--text)" }} onMouseEnter={e => { e.currentTarget.style.background = "var(--sage-light)" }} onMouseLeave={e => { e.currentTarget.style.background = "transparent" }}><span className="text-base">{f.emoji}</span><div><span className="text-[10px]">{f.name}</span><span className="text-[8px] block" style={{ color: "var(--text-light)" }}>+{f.hunger}🍓 +{f.happiness}💗</span></div></button>))}
+                                </div>
+                              </div>
+                            )}
+                            {/* 换伙伴面板 - 在换伙伴按钮左侧 */}
+                            {toy.key === 'type' && showTypePicker && (
+                              <div className="absolute right-full top-1/2 -translate-y-1/2 mr-2 w-72 max-h-[360px] rounded-2xl shadow-2xl flex flex-col overflow-hidden" style={{ background: "var(--bg-card)", border: "1px solid var(--sage-light)", animation: 'bounceIn 0.2s ease-out' }}>
+                                <div className="flex items-center justify-between px-3 py-2 border-b" style={{ background: "linear-gradient(135deg, var(--sage-dark), var(--sage))", borderColor: "var(--sage-light)" }}>
+                                  <div className="flex items-center gap-1.5">
+                                    <Palette className="w-3.5 h-3.5 text-white" />
+                                    <span className="font-semibold text-xs text-white">选一个林间小伙伴</span>
+                                  </div>
+                                  <button onClick={(e) => { e.stopPropagation(); setShowTypePicker(false) }} className="text-white/70 hover:text-white"><X className="w-3.5 h-3.5" /></button>
+                                </div>
+                                <div className="flex-1 overflow-y-auto px-3 py-2">
+                                  <div className="grid grid-cols-4 gap-2">
+                                    {(Object.entries(PETS) as [PetType, typeof PETS[PetType]][]).map(([k, v]) => {
+                                      const active = pet.type === k
+                                      return (
+                                        <button key={k} onClick={(e) => { e.stopPropagation(); changeType(k) }} className={"flex flex-col items-center gap-1 rounded-xl p-2 transition-all " + (active ? "ring-2 scale-110" : "hover:scale-105")} style={active ? { background: "var(--sage-light)", "--tw-ring-color": "var(--sage)" } as React.CSSProperties : { background: "var(--bg-soft)" }}>
+                                          <span className="text-2xl">{v.emoji}</span>
+                                          <span className="text-[9px]" style={{ color: "var(--text-muted)" }}>{v.label}</span>
+                                        </button>
+                                      )
+                                    })}
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                            {/* 帮助面板 - 在帮助按钮左侧 */}
+                            {toy.key === 'help' && showHelp && (
+                              <div className="absolute right-full top-1/2 -translate-y-1/2 mr-2 w-72 max-h-[360px] rounded-2xl shadow-2xl flex flex-col overflow-hidden" style={{ background: "var(--bg-card)", border: "1px solid var(--sage-light)", animation: 'bounceIn 0.2s ease-out' }}>
+                                <div className="flex items-center justify-between px-3 py-2 border-b" style={{ background: "linear-gradient(135deg, var(--lavender), var(--sage))", borderColor: "var(--sage-light)" }}>
+                                  <div className="flex items-center gap-1.5">
+                                    <HelpCircle className="w-3.5 h-3.5 text-white" />
+                                    <span className="font-semibold text-xs text-white">帮助中心</span>
+                                  </div>
+                                  <button onClick={(e) => { e.stopPropagation(); setShowHelp(false) }} className="text-white/70 hover:text-white"><X className="w-3.5 h-3.5" /></button>
+                                </div>
+                                <div className="flex-1 overflow-y-auto px-3 py-2 space-y-2">
+                                  {HELP_SECTIONS.map((section, i) => (
+                                    <div key={i} className="rounded-xl p-2" style={{ background: "var(--bg-soft)", border: "1px solid var(--border-light)" }}>
+                                      <div className="flex items-center gap-1.5 mb-1">
+                                        <span className="text-sm">{section.icon}</span>
+                                        <span className="text-[10px] font-semibold" style={{ color: "var(--sage-dark)" }}>{section.title}</span>
+                                      </div>
+                                      <div className="space-y-0.5">
+                                        {section.items.map((item, j) => (
+                                          <p key={j} className="text-[10px] leading-relaxed whitespace-pre-line" style={{ color: "var(--text-muted)" }}>{item}</p>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+                {pet.hunger < 25 && !showHeaderMenu && (
+                  <div className="absolute -top-1 -left-1 w-2.5 h-2.5 rounded-full animate-pulse" style={{ background: "var(--terracotta)", border: "2px solid var(--sage)" }} />
+                )}
+              </div>
+              <span className="font-semibold text-sm text-white">{p.label}</span>
+              <span className="text-xs px-1.5 py-0.5 rounded-full font-medium" style={{ background: "rgba(255,255,255,0.25)", color: "white" }}>Lv.{pet.level}</span>
+            </div>
+            <button onClick={togglePanel} className="text-white/70 hover:text-white transition-colors"><X className="w-3.5 h-3.5" /></button>
+          </div>
+          <div className="mt-2 space-y-1 relative z-10">
+            {[
+              { i: "🍓", v: pet.hunger, c: pet.hunger > 60 ? "var(--sage)" : (pet.hunger > 25 ? "var(--amber)" : "var(--terracotta)") },
+              { i: "💗", v: pet.happiness, c: pet.happiness > 60 ? "var(--rose)" : (pet.happiness > 30 ? "var(--terracotta)" : "var(--terracotta)") },
+              { i: "⭐", v: Math.round(pet.xp / XP_PER_LEVEL * 100), c: "var(--sage-dark)" },
+            ].map((s, i) => (
+              <div key={i} className="flex items-center gap-1.5 text-[9px]">
+                <span className="text-[10px]">{s.i}</span>
+                <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.2)" }}>
+                  <div className="h-full rounded-full transition-all duration-700" style={{ width: s.v + "%", background: s.c }} />
+                </div>
+                <span className="w-7 text-right text-white/70">{i < 2 ? s.v : (pet.xp + "/" + XP_PER_LEVEL)}</span>
+              </div>
+            ))}
+          </div>
         </div>
         <div className="flex-1 overflow-y-auto px-3 py-2 space-y-2">
           {messages.map((msg, i) => (<div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}><div className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm leading-relaxed ${msg.role === "user" ? "text-white rounded-br-md" : "rounded-bl-md"}`} style={msg.role === "user" ? { background: "var(--sage-dark)" } : { background: "var(--bg-soft)", color: "var(--text)", border: "1px solid var(--sage-light)" }}>{msg.role === "assistant" && <span className="mr-1">{p.emoji}</span>}{msg.content}</div></div>))}
-          {sending && <div className="flex justify-start"><div className="rounded-2xl rounded-bl-md px-3 py-2 text-sm" style={{ background: "var(--bg-soft)", border: "1px solid var(--sage-light)", color: "var(--text-muted)" }}>林间思考中…</div></div>}
+          {sending && <div className="flex justify-start w-full"><div className="rounded-2xl rounded-bl-md px-2 py-2 w-full" style={{ background: "transparent", border: "none" }}><ThinkingLoader message="loading.." /></div></div>}
           <div ref={chatEndRef} />
         </div>
-        <div className="border-t p-2 flex gap-2" style={{ borderColor: "var(--sage-light)", background: "var(--bg-card)" }}>
+        <div className="border-t p-2 flex gap-2 rounded-b-2xl" style={{ borderColor: "var(--sage-light)", background: "var(--bg-card)" }}>
           <input className="flex-1 rounded-xl border px-3 py-2 text-sm outline-none transition-all" style={{ borderColor: "var(--sage-light)", background: "var(--bg-soft)", color: "var(--text)" }} placeholder="说说话…" value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter") sendMessage() }} disabled={sending} />
           <button onClick={sendMessage} disabled={sending || !input.trim()} className="rounded-xl text-white px-3 py-2 transition-all disabled:opacity-40" style={{ background: "var(--sage-dark)" }}><MessageCircle className="w-4 h-4" /></button>
         </div>
       </div>)}
-
-      {showFoodMenu && (<div className="rounded-2xl shadow-2xl p-3 mb-1 min-w-[210px]" style={{ background: "var(--bg-card)", border: "1px solid var(--sage-light)" }}><p className="text-xs font-medium mb-2 text-center" style={{ color: "var(--sage-dark)" }}>林间美味 🍽️</p><div className="grid grid-cols-2 gap-1.5">{FOODS.map(f => (<button key={f.name} onClick={() => feed(f)} className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm transition-colors text-left" style={{ color: "var(--text)" }} onMouseEnter={e => { e.currentTarget.style.background = "var(--sage-light)" }} onMouseLeave={e => { e.currentTarget.style.background = "transparent" }}><span className="text-lg">{f.emoji}</span><div><span className="text-xs">{f.name}</span><span className="text-[9px] block" style={{ color: "var(--text-light)" }}>+{f.hunger}🍓 +{f.happiness}💗</span></div></button>))}</div></div>)}
-
-      {showTypePicker && (<div className="rounded-2xl shadow-2xl p-3 mb-1" style={{ background: "var(--bg-card)", border: "1px solid var(--sage-light)" }}><p className="text-xs font-medium mb-2 text-center" style={{ color: "var(--text-muted)" }}>选一个林间小伙伴 🌿</p><div className="grid grid-cols-3 gap-1.5">{(Object.entries(PETS) as [PetType, typeof PETS[PetType]][]).map(([k, v]) => { const active = pet.type === k; return (<button key={k} onClick={() => changeType(k)} className={"flex flex-col items-center gap-0.5 rounded-xl p-2 transition-all " + (active ? "ring-2 scale-105" : "hover:bg-[var(--bg-hover)]")} style={active ? { background: "var(--sage-light)", "--tw-ring-color": "var(--sage)" } as React.CSSProperties : undefined}><span className="text-2xl">{v.emoji}</span><span className="text-[9px]" style={{ color: "var(--text-muted)" }}>{v.label}</span></button>)})}</div></div>)}
-
-      <div className="flex items-end gap-2 relative select-none">
-        <div className="flex flex-col gap-1.5 mb-1">
-          <button onClick={() => setShowFoodMenu(p => !p)} className={"w-8 h-8 rounded-full shadow-md border flex items-center justify-center text-base transition-all " + (pet.hunger < 25 ? "bg-[var(--terracotta-light)] border-[var(--terracotta)] animate-bounce" : "bg-[var(--bg-card)] border-[var(--border)] hover:bg-[var(--bg-hover)]")} title="喂食">🍓</button>
-          <button onClick={petPet} className="w-8 h-8 rounded-full shadow-md border flex items-center justify-center text-base transition-colors bg-[var(--bg-card)] border-[var(--border)] hover:bg-[var(--rose-light)]" title="摸摸">🤚</button>
-          <button onClick={() => setShowTypePicker(p => !p)} className="w-8 h-8 rounded-full shadow-md border flex items-center justify-center text-base transition-colors bg-[var(--bg-card)] border-[var(--border)] hover:bg-[var(--bg-hover)]" title="换伙伴">🎨</button>
-          <button onClick={() => setState(s => s === "sleeping" ? "idle" : "sleeping")} className="w-8 h-8 rounded-full shadow-md border flex items-center justify-center text-base transition-colors bg-[var(--bg-card)] border-[var(--border)] hover:bg-[var(--bg-hover)]" title="睡觉/唤醒">🌙</button>
-        </div>
-        <div className="relative cursor-pointer" onClick={togglePanel}><div className="w-[88px] h-[96px]"><SpiritSVG type={pet.type} state={state} /></div>{floatingHeart && <span className="absolute -top-0.5 left-1/2 -translate-x-1/2 text-lg n5 pointer-events-none">💕</span>}<div className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full px-2 py-0.5 text-[9px] font-bold shadow-md border whitespace-nowrap opacity-0 hover:opacity-100 transition-opacity" style={{ background: "var(--bg-card)", color: "var(--sage-dark)", borderColor: "var(--sage-light)" }}>Lv.{pet.level}</div></div>
-      </div>
-      {idleAction && !showPanel && (<div className="absolute -top-8 right-2 rounded-xl shadow-lg border px-2.5 py-1 text-xs flex items-center gap-1.5 animate-in fade-in pointer-events-none z-10 whitespace-nowrap" style={{ background: "var(--bg-card)", borderColor: "var(--border)", color: "var(--text)" }}><span>{idleAction.emoji}</span> {idleAction.text}</div>)}
-      {hungry && (<div className="absolute -top-7 left-1/2 -translate-x-1/2 rounded-xl px-2.5 py-1 text-xs flex items-center gap-1 animate-bounce whitespace-nowrap pointer-events-none shadow-md z-10" style={{ background: "var(--terracotta-light)", border: "1px solid var(--terracotta)", color: "var(--terracotta)" }}>🥺 好饿……</div>)}
     </div>
   </>)
 }

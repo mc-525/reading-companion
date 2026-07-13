@@ -1,0 +1,55 @@
+{
+  "id": "post-seed-4",
+  "content": "今天在公园看到一只橘猫，它居然主动蹭我的腿！感觉一整天的坏心情都被治愈了 🍊",
+  "emotion": "🥰",
+  "emotionLabel": "治愈",
+  "anonymous": false,
+  "userId": "u6",
+  "userName": "南方暖阳",
+  "userAvatar": "☀️",
+  "likes": 89,
+  "commentCount": 4,
+  "createdAt": "2026-07-12T02:24:27.534Z",
+  "comments": [
+    {
+      "id": "c-post-seed-4-0",
+      "postId": "post-seed-4",
+      "userId": "u4",
+      "userName": "山谷风",
+      "userAvatar": "🍃",
+      "content": "谢谢你愿意分享，给你一个拥抱 🤗",
+      "likes": 8,
+      "createdAt": "2026-07-11T22:09:11.261Z"
+    },
+    {
+      "id": "c-post-seed-4-1",
+      "postId": "post-seed-4",
+      "userId": "u3",
+      "userName": "云上猫",
+      "userAvatar": "🐱",
+      "content": "你已经很棒了，不用那么累的",
+      "likes": 15,
+      "createdAt": "2026-07-11T20:38:51.346Z"
+    },
+    {
+      "id": "c-post-seed-4-2",
+      "postId": "post-seed-4",
+      "userId": "u6",
+      "userName": "南方暖阳",
+      "userAvatar": "☀️",
+      "content": "你的感受是真实的，不要否定自己",
+      "likes": 19,
+      "createdAt": "2026-07-11T15:19:45.123Z"
+    },
+    {
+      "id": "c-post-seed-4-3",
+      "postId": "post-seed-4",
+      "userId": "u2",
+      "userName": "夜读人",
+      "userAvatar": "📖",
+      "content": "没关系的，慢慢来，我们都在",
+      "likes": 16,
+      "createdAt": "2026-07-11T15:27:14.301Z"
+    }
+  ]
+}

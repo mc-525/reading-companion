@@ -11,37 +11,48 @@ interface BookResult {
   summary: string
 }
 
-// Douban API v2 search — try the public endpoint
-// NOTE: Douban API may be unstable. Falls back gracefully.
 async function searchDouban(query: string): Promise<BookResult[]> {
-  const url = `https://api.douban.com/v2/book/search?q=${encodeURIComponent(query)}&count=10`
-
   try {
+    const url = `https://search.douban.com/book/subject_search?search_text=${encodeURIComponent(query)}&cat=1001`
+    
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 8000)
-
+    
     const res = await fetch(url, {
       signal: controller.signal,
       headers: {
-        "User-Agent": "ReadingCompanion/1.0",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "Accept": "application/json",
+        "Referer": "https://search.douban.com/",
       },
     })
     clearTimeout(timeout)
-
+    
     if (!res.ok) return []
-
-    const data = await res.json()
-    if (!data.books || !Array.isArray(data.books)) return []
-
-    return data.books.map((book: any) => ({
-      id: book.id || "",
-      title: book.title || "",
-      author: (book.author || []).join("、"),
-      cover: book.image || book.images?.large || "",
-      publisher: book.publisher || "",
-      pubdate: book.pubdate || "",
-      isbn: book.isbn13 || book.isbn10 || "",
-      summary: (book.summary || "").slice(0, 200),
+    
+    const html = await res.text()
+    const match = html.match(/window\.__INITIAL_STATE__\s*=\s*({[\s\S]*?});/)
+    if (!match) return []
+    
+    let data: any
+    try {
+      data = JSON.parse(match[1])
+    } catch {
+      return []
+    }
+    
+    const items = data?.payload?.items || []
+    if (!Array.isArray(items)) return []
+    
+    return items.map((item: any) => ({
+      id: item.id || "",
+      title: item.title || "",
+      author: (item.author_name || []).join("、"),
+      cover: item.cover || "",
+      publisher: item.publisher || "",
+      pubdate: item.pubdate || "",
+      isbn: item.isbn13 || "",
+      summary: item.summary || "",
     }))
   } catch {
     return []

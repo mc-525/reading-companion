@@ -1,0 +1,45 @@
+{
+  "id": "post-seed-2",
+  "content": "终于把拖延了好久的论文写完了！虽然写得一般，但是迈出这一步就很开心了。奖励自己一杯奶茶 🧋",
+  "emotion": "🎉",
+  "emotionLabel": "开心",
+  "anonymous": false,
+  "userId": "u1",
+  "userName": "林间漫步",
+  "userAvatar": "🌿",
+  "likes": 45,
+  "commentCount": 3,
+  "createdAt": "2026-07-12T09:24:27.534Z",
+  "comments": [
+    {
+      "id": "c-post-seed-2-0",
+      "postId": "post-seed-2",
+      "userId": "u6",
+      "userName": "南方暖阳",
+      "userAvatar": "☀️",
+      "content": "我最近也在经历这些，一起加油吧 💪",
+      "likes": 1,
+      "createdAt": "2026-07-12T00:53:20.454Z"
+    },
+    {
+      "id": "c-post-seed-2-1",
+      "postId": "post-seed-2",
+      "userId": "u5",
+      "userName": "小透明",
+      "userAvatar": "🐚",
+      "content": "都会好起来的，相信自己 ✨",
+      "likes": 13,
+      "createdAt": "2026-07-12T07:37:57.411Z"
+    },
+    {
+      "id": "c-post-seed-2-2",
+      "postId": "post-seed-2",
+      "userId": "u4",
+      "userName": "山谷风",
+      "userAvatar": "🍃",
+      "content": "你的感受是真实的，不要否定自己",
+      "likes": 19,
+      "createdAt": "2026-07-11T20:31:33.594Z"
+    }
+  ]
+}

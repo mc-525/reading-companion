@@ -27,32 +27,64 @@ if (-not (Test-Path $electronCli)) {
   Exit 1
 }
 
-# Kill previous instances
+# ── Smart single-instance check ──
+# Check if electron is already running with the reading-companion
+$existing = Get-Process -Name "electron" -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "*reading-companion*" }
+if ($existing) {
+  $runtime = ((Get-Date) - $existing.StartTime).TotalSeconds
+  if ($runtime -gt 10) {
+    Write-Log "Forest already running (PID=$($existing.Id), uptime=$([math]::Round($runtime))s), exiting"
+    Exit 0
+  }
+  Write-Log "Recent instance detected (PID=$($existing.Id), ${runtime}s), waiting..."
+  Start-Sleep 5
+  $existing = Get-Process -Name "electron" -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "*reading-companion*" }
+  if ($existing -and ((Get-Date) - $existing.StartTime).TotalSeconds -gt 15) {
+    Write-Log "Instance stabilized, exiting"
+    Exit 0
+  }
+}
+
+# ── Lock file ──
 $lockFile = "$env:TEMP\forest-electron.lock"
 $me = $PID
-$prev = $null
-try { if (Test-Path $lockFile) { $prev = [int](Get-Content $lockFile -Raw -ErrorAction Stop) } } catch {}
-if ($prev -and $prev -ne $me) {
-  Write-Log "Killing previous instance PID=$prev"
-  try { Stop-Process -Id $prev -Force -ErrorAction Stop; Start-Sleep 1 } catch {}
+
+if (Test-Path $lockFile) {
+  try {
+    $prev = [int](Get-Content $lockFile -Raw -ErrorAction Stop)
+    if ($prev -and $prev -ne $me) {
+      $prevProc = Get-Process -Id $prev -ErrorAction SilentlyContinue
+      if ($prevProc) {
+        $prevAge = ((Get-Date) - $prevProc.StartTime).TotalSeconds
+        if ($prevAge -lt 120) {
+          Write-Log "Another launcher active (PID=$prev, ${prevAge}s), exiting"
+          Exit 0
+        }
+      }
+      Write-Log "Stale lock from PID=$prev, taking over"
+    }
+  } catch {}
 }
 try { Set-Content $lockFile "$me" -ErrorAction Stop } catch {}
 
-# Boot delay if needed
+# ── Boot delay ──
 if ([System.Environment]::TickCount -lt 120000) {
   Write-Log "Fresh boot detected, waiting 8s for system init..."
   Start-Sleep 8
 }
 
-# Kill any process on port 3000 (stale from previous session)
+# ── Clean stale port 3000 ──
 & "C:\Windows\System32\netstat.exe" -ano | Select-String ':3000 ' | Select-String 'LISTENING' | ForEach-Object {
   $parts = ($_ -split '\s+')
   $ePid = $parts[-1]
-  Write-Log "Killing stale server on port 3000, PID=$ePid"
-  try { Stop-Process -Id ([int]$ePid) -Force -ErrorAction Stop } catch {}
+  $eProc = Get-Process -Id ([int]$ePid) -ErrorAction SilentlyContinue
+  if ($eProc -and $eProc.ProcessName -ne "electron") {
+    Write-Log "Cleaning stale port 3000, PID=$ePid ($($eProc.ProcessName))"
+    try { Stop-Process -Id ([int]$ePid) -Force -ErrorAction Stop } catch {}
+  }
 }
 
-# Launch Electron directly with node.exe (no shell/npm overhead)
+# ── Launch Electron ──
 Write-Log "Launching: $NodeExe $electronCli $ProjectDir"
 $pinfo = New-Object System.Diagnostics.ProcessStartInfo
 $pinfo.FileName = $NodeExe

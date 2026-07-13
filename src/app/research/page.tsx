@@ -54,7 +54,7 @@ export default function ResearchPage() {
       <div className="grid grid-cols-5 gap-6">
         <div className="col-span-3 space-y-6">
           <Card>
-            <CardHeader><CardTitle className="flex items-center gap-2"><Beaker className="h-4 w-4" style={{ color: "var(--sage)" }} /> 当前课题（自动从阅读中提取）</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="flex items-center gap-2"><Beaker className="h-4 w-4" style={{ color: "var(--mauve)" }} /> 当前课题（自动从阅读中提取）</CardTitle></CardHeader>
             <CardContent>
               {topics.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-12">
@@ -89,7 +89,7 @@ export default function ResearchPage() {
                 <div className="space-y-2">
                   {topics.slice(0, 5).map((t, i) => (
                     <div key={i} className="flex items-center gap-2 text-sm" style={{ color: "var(--text)" }}>
-                      <span className="w-2 h-2 rounded-full" style={{ background: "var(--sage)" }} />
+                      <span className="w-2 h-2 rounded-full" style={{ background: "var(--mauve)" }} />
                       <span className="font-medium">{t.area}</span>
                       <span style={{ color: "var(--text-light)" }}>↔</span>
                       {topics[i + 1] ? <span className="font-medium">{topics[i + 1].area}</span> : null}
@@ -98,7 +98,7 @@ export default function ResearchPage() {
                 </div>
               ) : (
                 <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed py-10" style={{ borderColor: "var(--sage-light)" }}>
-                  <TrendingUp className="h-8 w-8" style={{ color: "var(--sage)" }} />
+                  <TrendingUp className="h-8 w-8" style={{ color: "var(--mauve)" }} />
                   <p className="mt-3 text-sm" style={{ color: "var(--text-light)" }}>阅读更多内容，AI 会自动发现跨领域连接</p>
                   <Link href="/reading"><Badge variant="secondary" className="mt-3 cursor-pointer">去阅读中心 →</Badge></Link>
                 </div>
@@ -119,7 +119,7 @@ export default function ResearchPage() {
 
           {/* Recent records list */}
           <Card style={{ borderColor: "var(--border-light)" }}>
-            <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm" style={{ color: "var(--text)" }}><Library className="h-4 w-4" style={{ color: "var(--sage)" }} /> 最近分析（{recent.length}）</CardTitle></CardHeader>
+            <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm" style={{ color: "var(--text)" }}><Library className="h-4 w-4" style={{ color: "var(--mauve)" }} /> 最近分析（{recent.length}）</CardTitle></CardHeader>
             <CardContent className="p-0">
               {recent.length === 0 ? (
                 <div className="py-6 text-center text-xs" style={{ color: "var(--text-light)" }}>暂无记录</div>

@@ -17,7 +17,10 @@ let _initPromise: Promise<any> | null = null
 
 async function getSqlJs(): Promise<any> {
   try {
-    return require("sql.js")
+    // Use the asm.js version which doesn't need a separate .wasm file
+    // This avoids ENOENT errors when process.cwd() is not the project root
+    const sqlJs = require("sql.js/dist/sql-asm.js")
+    return sqlJs
   } catch {
     _available = false
     return null
@@ -26,7 +29,7 @@ async function getSqlJs(): Promise<any> {
 
 export function isDatabaseAvailable(): boolean {
   try {
-    require("sql.js")
+    require("sql.js/dist/sql-asm.js")
     return true
   } catch {
     return false
@@ -153,10 +156,26 @@ function initSchema(db: any) {
       cover_url TEXT,
       status TEXT DEFAULT 'want',
       tag TEXT,
+      file_path TEXT,
+      file_name TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     )
   `)
   db.run(`CREATE INDEX IF NOT EXISTS idx_bk_created ON books(created_at)`)
+
+  // Migration: add file_path and file_name columns if they don't exist
+  try {
+    const cols = db.exec("PRAGMA table_info(books)")
+    if (cols.length && cols[0].values) {
+      const colNames = cols[0].values.map((r: any[]) => r[1])
+      if (!colNames.includes("file_path")) {
+        db.run("ALTER TABLE books ADD COLUMN file_path TEXT")
+      }
+      if (!colNames.includes("file_name")) {
+        db.run("ALTER TABLE books ADD COLUMN file_name TEXT")
+      }
+    }
+  } catch { /* ignore if table doesn't exist yet */ }
 
   db.run(`
     CREATE TABLE IF NOT EXISTS themes (
@@ -328,10 +347,10 @@ export async function insertBook(data: Record<string, any>) {
   const created = new Date().toISOString()
 
   db.run(`
-    INSERT INTO books (id, title, author, notes, source_note_id, cover_url, status, tag, created_at)
+    INSERT INTO books (id, title, author, notes, source_note_id, cover_url, status, tag, file_path, file_name, created_at)
     VALUES (${q(id)}, ${q(data.title)}, ${q(data.author)}, ${q(data.notes)},
       ${q(data.sourceNoteId)}, ${q(data.coverUrl)}, ${q(data.status || "want")},
-      ${q(data.tag)}, ${q(created)})
+      ${q(data.tag)}, ${q(data.filePath || "")}, ${q(data.fileName || "")}, ${q(created)})
   `)
 
   scheduleSave()
@@ -358,6 +377,8 @@ export async function getBooks() {
       coverUrl: obj.cover_url,
       status: obj.status,
       tag: obj.tag,
+      filePath: obj.file_path || "",
+      fileName: obj.file_name || "",
       addedAt: obj.created_at,
     }
   })

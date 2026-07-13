@@ -4,9 +4,11 @@ import { useEffect, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import PdfReader from "@/components/pdf-reader"
+import BookReader from "@/components/book-reader"
 import {
   Library, BookOpen, Plus, Loader2, Check, Search, Trash2, Bookmark,
-  Upload, FileText, ExternalLink,
+  Upload, FileText, BookMarked,
 } from "lucide-react"
 
 interface Book {
@@ -22,7 +24,7 @@ interface SearchResult {
 }
 
 const statusMap: Record<string, { label: string; color: string }> = {
-  reading: { label: "在读", color: "bg-[var(--sage-light)] text-[var(--sage-dark)]" },
+  reading: { label: "在读", color: "bg-[var(--sienna-light)] text-[var(--sienna-dark)]" },
   done: { label: "读完", color: "bg-[var(--slate-light)] text-[var(--slate)]" },
   want: { label: "想读", color: "bg-[var(--lavender-light)] text-[var(--lavender)]" },
 }
@@ -37,6 +39,24 @@ export default function BookshelfPage() {
   const [deleting, setDeleting] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
   const [uploadedFile, setUploadedFile] = useState<{ filePath: string; fileName: string } | null>(null)
+  const [classifying, setClassifying] = useState(false)
+  const [classifiedTheme, setClassifiedTheme] = useState<{ name: string; isNew: boolean } | null>(null)
+  const [readingBook, setReadingBook] = useState<Book | null>(null)
+  const [readingBookFormat, setReadingBookFormat] = useState<"pdf" | "txt" | "epub">("pdf")
+  const [error, setError] = useState("")
+
+  const getBookFormat = (book: Book): "pdf" | "txt" | "epub" => {
+    if (!book.filePath) return "pdf"
+    const ext = book.filePath.split(".").pop()?.toLowerCase()
+    if (ext === "epub") return "epub"
+    if (ext === "txt") return "txt"
+    return "pdf"
+  }
+
+  const openBook = (book: Book) => {
+    setReadingBook(book)
+    setReadingBookFormat(getBookFormat(book))
+  }
 
   // Search state
   const [searchQuery, setSearchQuery] = useState("")
@@ -55,15 +75,22 @@ export default function BookshelfPage() {
       const data = await res.json()
       if (data.success) {
         setUploadedFile({ filePath: data.data.filePath, fileName: data.data.fileName })
+        if (data.data.extractedTitle && !formData.title) {
+          setFormData(prev => ({
+            ...prev,
+            title: data.data.extractedTitle,
+            author: data.data.extractedAuthor || prev.author,
+          }))
+        }
       }
     } catch {} finally {
       setUploading(false)
-      // Reset input so the same file can be re-selected
       e.target.value = ""
     }
   }
 
   const handleDelete = async (id: string) => {
+    if (!confirm("确定要删除这本书吗？此操作不可撤销。")) return
     setDeleting(id)
     try {
       const res = await fetch(`/api/bookshelf?id=${id}`, { method: "DELETE" })
@@ -99,6 +126,9 @@ export default function BookshelfPage() {
   const handleAdd = async () => {
     if (!formData.title.trim()) return
     setSaving(true)
+    setClassifying(true)
+    setClassifiedTheme(null)
+    setError("")
     try {
       const res = await fetch("/api/bookshelf", {
         method: "POST",
@@ -110,15 +140,47 @@ export default function BookshelfPage() {
         }),
       })
       const d = await res.json()
-      if (d.success) {
-        setBooks([d.data, ...books])
-        setSavedId(d.data.id)
-        setShowForm(false)
-        setFormData({ title: "", author: "", notes: "" })
-        setUploadedFile(null)
-        setTimeout(() => setSavedId(null), 2000)
+      if (!res.ok || !d.success) {
+        setError(d.error || "添加失败，请重试")
+        return
       }
-    } finally { setSaving(false) }
+      setBooks([d.data, ...books])
+      setSavedId(d.data.id)
+
+      try {
+        const classifyRes = await fetch("/api/theme-classify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: formData.title,
+            author: formData.author,
+            description: formData.notes,
+            type: "reading",
+            content: formData.notes,
+          }),
+        })
+        const classifyData = await classifyRes.json()
+        if (classifyData.success) {
+          setClassifiedTheme({
+            name: classifyData.theme.name,
+            isNew: classifyData.isNewTheme,
+          })
+        }
+      } catch {}
+
+      setShowForm(false)
+      setFormData({ title: "", author: "", notes: "" })
+      setUploadedFile(null)
+      setTimeout(() => {
+        setSavedId(null)
+        setClassifiedTheme(null)
+      }, 3500)
+    } catch (err: any) {
+      setError(err.message || "网络错误，请重试")
+    } finally {
+      setSaving(false)
+      setClassifying(false)
+    }
   }
 
   const selectSearchResult = (item: SearchResult) => {
@@ -138,7 +200,7 @@ export default function BookshelfPage() {
       <div className="mb-8">
         <div className="flex items-center justify-between flex-wrap gap-4">
           <div className="flex items-center gap-3">
-            <Library className="h-6 w-6" style={{ color: "var(--sage-dark)" }} />
+            <Library className="h-6 w-6" style={{ color: "var(--sienna-dark)" }} />
             <div>
               <h1 className="text-2xl font-bold" style={{ color: "var(--text)" }}>我的书架</h1>
               <p className="text-sm" style={{ color: "var(--text-muted)" }}>
@@ -165,7 +227,7 @@ export default function BookshelfPage() {
               {showSearch && (
                 <div
                   className="absolute right-0 top-12 w-80 rounded-2xl shadow-2xl overflow-hidden z-30 animate-in fade-in slide-in-from-top-2 duration-200"
-                  style={{ background: "var(--bg-card)", border: "1px solid var(--sage-light)" }}
+                  style={{ background: "var(--bg-card)", border: "1px solid var(--sienna-light)" }}
                 >
                   <div className="p-3">
                     <input
@@ -184,7 +246,7 @@ export default function BookshelfPage() {
 
                   {searching && (
                     <div className="flex items-center justify-center py-6">
-                      <Loader2 className="h-4 w-4 animate-spin" style={{ color: "var(--sage)" }} />
+                      <Loader2 className="h-4 w-4 animate-spin" style={{ color: "var(--sienna)" }} />
                     </div>
                   )}
 
@@ -198,7 +260,7 @@ export default function BookshelfPage() {
                         >
                           <div
                             className="h-16 w-12 shrink-0 rounded-lg flex items-center justify-center text-xs"
-                            style={{ background: "var(--sage-light)", color: "var(--sage-dark)" }}
+                            style={{ background: "var(--sienna-light)", color: "var(--sienna-dark)" }}
                           >
                             {item.cover ? (
                               <img src={item.cover} alt="" className="h-full w-full object-cover rounded-lg" />
@@ -240,7 +302,7 @@ export default function BookshelfPage() {
 
       {/* Add form */}
       {showForm && (
-        <Card className="mb-6" style={{ borderColor: "var(--sage-light)" }}>
+        <Card className="mb-6" style={{ borderColor: "var(--sienna-light)" }}>
           <CardContent className="space-y-4 pt-6">
             <input
               placeholder="书名 *"
@@ -271,18 +333,18 @@ export default function BookshelfPage() {
                 style={{ borderColor: "var(--border)", color: "var(--text-muted)" }}
               >
                 <Upload className="h-4 w-4" />
-                {uploading ? "上传中..." : uploadedFile ? "更换文件" : "上传 PDF/EPUB"}
+                {uploading ? "上传中..." : uploadedFile ? "更换文件" : "上传 PDF/EPUB/TXT"}
                 <input
                   type="file"
-                  accept=".pdf,.epub,.mobi,.fb2"
+                  accept=".pdf,.epub,.mobi,.fb2,.txt"
                   onChange={handleFileUpload}
                   disabled={uploading}
                   className="hidden"
                 />
               </label>
-              {uploading && <Loader2 className="h-4 w-4 animate-spin" style={{ color: "var(--sage)" }} />}
+              {uploading && <Loader2 className="h-4 w-4 animate-spin" style={{ color: "var(--sienna)" }} />}
               {uploadedFile && (
-                <span className="text-xs flex items-center gap-1" style={{ color: "var(--sage-dark)" }}>
+                <span className="text-xs flex items-center gap-1" style={{ color: "var(--sienna-dark)" }}>
                   <FileText className="h-3 w-3" />
                   {uploadedFile.fileName}
                   <button
@@ -296,6 +358,10 @@ export default function BookshelfPage() {
               )}
             </div>
 
+            {error && (
+              <p className="text-sm" style={{ color: "var(--terracotta)" }}>{error}</p>
+            )}
+
             <Button
               onClick={handleAdd}
               disabled={saving || !formData.title.trim()}
@@ -308,10 +374,29 @@ export default function BookshelfPage() {
       )}
 
       {savedId && (
-        <Card className="mb-6" style={{ borderColor: "var(--sage-light)", background: "var(--sage-light)" }}>
-          <CardContent className="flex items-center gap-2 py-3">
-            <Check className="h-4 w-4" style={{ color: "var(--sage-dark)" }} />
-            <span className="text-sm" style={{ color: "var(--sage-dark)" }}>已加入书架！</span>
+        <Card className="mb-6" style={{ borderColor: "var(--sienna-light)", background: "var(--sienna-light)" }}>
+          <CardContent className="flex items-center justify-between py-3">
+            <div className="flex items-center gap-2">
+              <Check className="h-4 w-4" style={{ color: "var(--sienna-dark)" }} />
+              <span className="text-sm" style={{ color: "var(--sienna-dark)" }}>已加入书架！</span>
+            </div>
+            {classifiedTheme && (
+              <div className="flex items-center gap-2 text-xs">
+                <span style={{ color: "var(--sienna-dark)" }}>
+                  {classifiedTheme.isNew ? "新主题" : "已归入"}：
+                  <span className="font-semibold">{classifiedTheme.name}</span>
+                </span>
+                <span className="text-xs px-2 py-0.5 rounded-full" style={{ background: "var(--sienna-dark)", color: "white" }}>
+                  主题中心
+                </span>
+              </div>
+            )}
+            {classifying && (
+              <div className="flex items-center gap-2 text-xs" style={{ color: "var(--sienna-dark)" }}>
+                <Loader2 className="h-3 w-3 animate-spin" />
+                AI 正在分类...
+              </div>
+            )}
           </CardContent>
         </Card>
       )}
@@ -319,7 +404,7 @@ export default function BookshelfPage() {
       {/* Books grid */}
       {loading ? (
         <div className="flex items-center justify-center py-20">
-          <Loader2 className="h-8 w-8 animate-spin" style={{ color: "var(--sage)" }} />
+          <Loader2 className="h-8 w-8 animate-spin" style={{ color: "var(--sienna)" }} />
         </div>
       ) : books.length === 0 ? (
         <Card>
@@ -346,19 +431,26 @@ export default function BookshelfPage() {
               <CardContent className="p-5">
                 <div
                   className="mb-3 flex h-32 items-center justify-center rounded-lg relative"
-                  style={{ background: "var(--sage-light)" }}
+                  style={{ background: "var(--sienna-light)" }}
                 >
                   {book.filePath ? (
-                    <FileText className="h-10 w-10" style={{ color: "var(--sage)" }} />
+                    <FileText className="h-10 w-10" style={{ color: "var(--sienna)" }} />
                   ) : (
-                    <BookOpen className="h-8 w-8" style={{ color: "var(--sage)" }} />
+                    <BookOpen className="h-8 w-8" style={{ color: "var(--sienna)" }} />
                   )}
                   {book.filePath && (
                     <span
                       className="absolute top-2 right-2 text-[9px] font-medium rounded-full px-2 py-0.5"
-                      style={{ background: "var(--sage-dark)", color: "white" }}
+                      style={{
+                        background: getBookFormat(book) === "epub"
+                          ? "var(--indigo-dark)"
+                          : getBookFormat(book) === "txt"
+                          ? "var(--teal-dark)"
+                          : "var(--sienna-dark)",
+                        color: "white"
+                      }}
                     >
-                      PDF
+                      {getBookFormat(book).toUpperCase()}
                     </span>
                   )}
                 </div>
@@ -379,17 +471,17 @@ export default function BookshelfPage() {
                   </Badge>
                   <div className="flex items-center gap-2">
                     {book.filePath && (
-                      <a
-                        href={`/api/bookshelf/file?f=${encodeURIComponent(book.filePath)}`}
-                        target="_blank"
-                        rel="noreferrer"
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          openBook(book)
+                        }}
                         className="flex items-center gap-1 text-[10px] font-medium hover:underline"
-                        style={{ color: "var(--sage-dark)" }}
-                        onClick={(e) => e.stopPropagation()}
+                        style={{ color: "var(--sienna-dark)" }}
                       >
-                        <ExternalLink className="h-3 w-3" />
+                        <BookMarked className="h-3 w-3" />
                         阅读
-                      </a>
+                      </button>
                     )}
                     <span className="text-[10px]" style={{ color: "var(--text-light)" }}>
                       {book.addedAt?.split("T")[0]}
@@ -400,6 +492,19 @@ export default function BookshelfPage() {
             </Card>
           ))}
         </div>
+      )}
+
+      {readingBook && readingBookFormat === "pdf" && (
+        <PdfReader
+          book={readingBook}
+          onClose={() => setReadingBook(null)}
+        />
+      )}
+      {readingBook && (readingBookFormat === "txt" || readingBookFormat === "epub") && (
+        <BookReader
+          book={readingBook}
+          onClose={() => setReadingBook(null)}
+        />
       )}
     </div>
   )

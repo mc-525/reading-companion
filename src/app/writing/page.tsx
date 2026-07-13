@@ -1,6 +1,8 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { getWritingDraft, saveWritingDraft } from "@/lib/store"
+import { readPendingPdfExcerpt, formatExcerptAsQuote, type PendingPdfExcerpt } from "@/lib/pdf-excerpt"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -27,6 +29,7 @@ export default function WritingPage() {
   const [aiLoading, setAiLoading] = useState<AIAction | null>(null)
   const [aiResult, setAiResult] = useState<string | null>(null)
   const [aiError, setAiError] = useState("")
+  const [pdfExcerpt, setPdfExcerpt] = useState<PendingPdfExcerpt | null>(null)
 
   useEffect(() => {
     fetch("/api/stats").then(r => r.json()).then(d => {
@@ -40,6 +43,14 @@ export default function WritingPage() {
   useEffect(() => {
     const saved = getWritingDraft()
     if (saved) setContent(saved)
+
+    // 读取来自书架 PDF 阅读器的摘录
+    const excerpt = readPendingPdfExcerpt()
+    if (excerpt) {
+      setPdfExcerpt(excerpt)
+      const quote = formatExcerptAsQuote(excerpt)
+      setContent(prev => (prev ? `${prev}\n\n${quote}` : quote))
+    }
   }, [])
 
   const handleSave = () => {
@@ -154,6 +165,18 @@ export default function WritingPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
+                {pdfExcerpt && (
+                  <div
+                    className="flex items-start justify-between gap-2 rounded-xl px-3 py-2 text-xs border"
+                    style={{ background: "var(--sienna-light)", borderColor: "var(--sienna)", color: "var(--sienna-dark)" }}
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                      来自书架摘录：《{pdfExcerpt.bookTitle}》第 {pdfExcerpt.page} 页
+                    </span>
+                    <button onClick={() => setPdfExcerpt(null)} className="shrink-0 hover:underline">清除</button>
+                  </div>
+                )}
                 <Textarea
                   placeholder="写下你的想法、灵感或草稿...\n\n💡 选中文字后使用上方的 AI 工具栏辅助写作"
                   className="min-h-[350px] text-sm leading-relaxed"
@@ -292,7 +315,7 @@ export default function WritingPage() {
             <Card style={{ borderColor: "var(--border-light)" }}>
               <CardHeader className="pb-2">
                 <CardTitle className="flex items-center gap-2 text-sm" style={{ color: "var(--text)" }}>
-                  <Library className="h-4 w-4" style={{ color: "var(--sage)" }} /> 素材库（{recent.length}）
+                  <Library className="h-4 w-4" style={{ color: "var(--terracotta)" }} /> 素材库（{recent.length}）
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
@@ -330,7 +353,7 @@ export default function WritingPage() {
                             <span
                               key={j}
                               className="text-[9px] px-1.5 py-0.5 rounded-full"
-                              style={{ background: "var(--sage-light)", color: "var(--sage-dark)" }}
+                              style={{ background: "var(--terracotta-light)", color: "var(--terracotta-dark)" }}
                             >
                               {t}
                             </span>

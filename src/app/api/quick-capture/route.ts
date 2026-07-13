@@ -10,11 +10,11 @@ import path from "path"
 type Category = "reading" | "reflection" | "emotion" | "video" | "idea"
 
 const DATA_DIRS: Record<Category, string> = {
-  reading: path.join(process.cwd(), "..", "personal-research-os", "data", "reading_notes"),
-  reflection: path.join(process.cwd(), "..", "personal-research-os", "data", "reflections"),
-  emotion: path.join(process.cwd(), "..", "personal-research-os", "data", "emotions"),
-  video: path.join(process.cwd(), "..", "personal-research-os", "data", "reading_notes"),
-  idea: path.join(process.cwd(), "..", "personal-research-os", "data", "reflections"),
+  reading: path.join(process.cwd(), "data", "reading_notes"),
+  reflection: path.join(process.cwd(), "data", "reflections"),
+  emotion: path.join(process.cwd(), "data", "emotions"),
+  video: path.join(process.cwd(), "data", "reading_notes"),
+  idea: path.join(process.cwd(), "data", "reflections"),
 }
 
 function ensureDir(dir: string) {
@@ -223,20 +223,32 @@ interface HistoryItem {
   content: string
   title: string
   createdAt: string
+  fullContent?: string
+  sourceUrl?: string
+  rawData?: any
 }
+
+const EXTRA_SCAN_DIRS: { dir: string; category: string; type: string }[] = [
+  { dir: path.join(process.cwd(), "data", "blogs"), category: "article", type: "博客" },
+  { dir: path.join(process.cwd(), "data", "videos"), category: "video", type: "视频" },
+  { dir: path.join(process.cwd(), "data", "themes"), category: "theme", type: "主题" },
+  { dir: path.join(process.cwd(), "data", "theme_items"), category: "article", type: "主题内容" },
+]
 
 export async function GET(request: NextRequest) {
   try {
     const limit = parseInt(request.nextUrl.searchParams.get("limit") || "30")
+    const withFull = request.nextUrl.searchParams.get("full") === "1"
     const items: HistoryItem[] = []
 
-    const scanDirs: { dir: string; category: string }[] = [
+    const scanDirs: { dir: string; category: string; type?: string }[] = [
       { dir: DATA_DIRS.reading, category: "reading" },
       { dir: DATA_DIRS.reflection, category: "reflection" },
       { dir: DATA_DIRS.emotion, category: "emotion" },
+      ...EXTRA_SCAN_DIRS,
     ]
 
-    for (const { dir, category } of scanDirs) {
+    for (const { dir, category, type: defaultType } of scanDirs) {
       try {
         if (!fs.existsSync(dir)) continue
         const files = fs.readdirSync(dir).filter(f => f.endsWith(".json") && !f.startsWith("."))
@@ -245,14 +257,20 @@ export async function GET(request: NextRequest) {
           try {
             const raw = fs.readFileSync(path.join(dir, file), "utf-8")
             const data = JSON.parse(raw)
-            items.push({
+            const item: HistoryItem = {
               id: file.replace(".json", ""),
               category,
-              type: data.type || data.emotion || category,
-              content: (data.content || data._meta?.source_text || "").slice(0, 120),
-              title: data.title || data._meta?.source_text?.slice(0, 30) || data.content?.slice(0, 30) || "(无标题)",
+              type: defaultType || data.type || data.emotion || category,
+              content: (data.content || data._meta?.source_text || data.content_summary || data.note || "").slice(0, 120),
+              title: data.title || data.name || data._meta?.source_text?.slice(0, 30) || data.content?.slice(0, 30) || "(无标题)",
               createdAt: data.createdAt || data._meta?.created_at || "",
-            })
+            }
+            if (data.url) item.sourceUrl = data.url
+            if (withFull) {
+              item.fullContent = data.content || data._meta?.source_text || data.content_summary || data.note || ""
+              item.rawData = data
+            }
+            items.push(item)
           } catch { /* skip corrupted files */ }
         }
       } catch { /* skip inaccessible dirs */ }
@@ -266,6 +284,61 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "获取失败" },
+      { status: 500 },
+    )
+  }
+}
+
+// ─── PUT: update a capture (for inline editing) ──────────
+export async function PUT(request: NextRequest) {
+  try {
+    const { id, category, patch } = await request.json()
+    if (!id || !category || !patch) {
+      return NextResponse.json({ error: "缺少参数" }, { status: 400 })
+    }
+
+    const dirMap: Record<string, string> = {
+      reading: DATA_DIRS.reading,
+      reflection: DATA_DIRS.reflection,
+      emotion: DATA_DIRS.emotion,
+      video: DATA_DIRS.reading,
+      idea: DATA_DIRS.reflection,
+      article: path.join(process.cwd(), "data", "blogs"),
+      theme: path.join(process.cwd(), "data", "themes"),
+    }
+    const dir = dirMap[category]
+    if (!dir) return NextResponse.json({ error: "无效 category" }, { status: 400 })
+
+    // Try exact filename match first
+    const exactPath = path.join(dir, `${id}.json`)
+    if (fs.existsSync(exactPath)) {
+      const data = JSON.parse(fs.readFileSync(exactPath, "utf-8"))
+      const updated = { ...data, ...patch }
+      fs.writeFileSync(exactPath, JSON.stringify(updated, null, 2), "utf-8")
+      return NextResponse.json({ success: true, data: updated })
+    }
+
+    // Scan dir for matching id field
+    if (fs.existsSync(dir)) {
+      const files = fs.readdirSync(dir).filter(f => f.endsWith(".json"))
+      for (const file of files) {
+        try {
+          const fullPath = path.join(dir, file)
+          const data = JSON.parse(fs.readFileSync(fullPath, "utf-8"))
+          const recordId = data.id || data._meta?.id || ""
+          if (recordId === id) {
+            const updated = { ...data, ...patch }
+            fs.writeFileSync(fullPath, JSON.stringify(updated, null, 2), "utf-8")
+            return NextResponse.json({ success: true, data: updated })
+          }
+        } catch { continue }
+      }
+    }
+
+    return NextResponse.json({ error: "记录不存在" }, { status: 404 })
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "更新失败" },
       { status: 500 },
     )
   }

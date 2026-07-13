@@ -19,7 +19,7 @@ export async function GET() {
 
   // 数据目录状态
   try {
-    const dataDir = path.join(process.cwd(), "..", "personal-research-os", "data")
+    const dataDir = path.join(process.cwd(), "data")
     if (fs.existsSync(dataDir)) {
       const testFile = path.join(dataDir, ".health_check")
       fs.writeFileSync(testFile, "ok", "utf-8")

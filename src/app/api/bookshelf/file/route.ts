@@ -26,6 +26,7 @@ export async function GET(request: NextRequest) {
     ".epub": "application/epub+zip",
     ".mobi": "application/x-mobipocket-ebook",
     ".fb2": "application/xml",
+    ".txt": "text/plain; charset=utf-8",
   }
 
   const buffer = fs.readFileSync(filePath)

@@ -4,8 +4,6 @@ import path from "path"
 
 const DATA_DIR = path.join(
   process.cwd(),
-  "..",
-  "personal-research-os",
   "data",
   "theme_items",
 )
@@ -56,4 +54,27 @@ export async function POST(request: NextRequest) {
     "utf-8",
   )
   return NextResponse.json({ success: true, data: item })
+}
+
+export async function DELETE(request: NextRequest) {
+  const { searchParams } = new URL(request.url)
+  const id = searchParams.get("id")
+  if (!id)
+    return NextResponse.json({ error: "id required" }, { status: 400 })
+
+  ensureDir()
+  const files = fs.readdirSync(DATA_DIR).filter((f) => f.endsWith(".json"))
+  for (const f of files) {
+    const fullPath = path.join(DATA_DIR, f)
+    try {
+      const data = JSON.parse(fs.readFileSync(fullPath, "utf-8"))
+      if (data.id === id) {
+        fs.unlinkSync(fullPath)
+        return NextResponse.json({ success: true, themeId: data.themeId })
+      }
+    } catch {
+      /* skip */
+    }
+  }
+  return NextResponse.json({ error: "not found" }, { status: 404 })
 }

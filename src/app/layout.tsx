@@ -6,7 +6,10 @@ import { QuickCapture } from "@/components/quick-capture"
 import { GlobalSearch } from "@/components/global-search"
 import { Onboarding } from "@/components/onboarding"
 import { ErrorBoundary } from "@/components/error-boundary"
+import { SplashScreen } from "@/components/splash-screen"
+import { RouteLoader } from "@/components/route-loader"
 import { ToastProvider } from "@/components/toast"
+import { DemoModeInit } from "@/components/demo-mode-init"
 
 export const metadata: Metadata = {
   title: "Reading and Live",
@@ -21,7 +24,10 @@ export default function RootLayout({
   return (
     <html lang="zh-CN">
       <body>
+        <DemoModeInit />
         <ToastProvider>
+          <SplashScreen />
+          <RouteLoader />
           <Sidebar />
           <DesktopPet />
           <QuickCapture />

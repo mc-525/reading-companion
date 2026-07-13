@@ -3,8 +3,9 @@
   "productName": "林间随笔",
   "version": "1.0.0",
   "description": "Reading and Live — AI 阅读伴侣，记录你的阅读与生活",
-  "author": "Reading and Live",
+  "author": "mc-525",
   "private": true,
+  "homepage": "https://mc-525.github.io/reading-companion",
   "main": "electron/main.js",
   "scripts": {
     "dev": "next dev",
@@ -16,7 +17,9 @@
     "dist": "npm run build && electron-builder",
     "dist:win": "npm run build && electron-builder --win",
     "dist:mac": "npm run build && electron-builder --mac",
-    "dist:linux": "npm run build && electron-builder --linux"
+    "dist:linux": "npm run build && electron-builder --linux",
+    "build:static": "node scripts/build-static.js",
+    "deploy": "gh-pages -d out"
   },
   "build": {
     "appId": "com.forest.reading-companion",
@@ -84,8 +87,11 @@
   "dependencies": {
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "jszip": "^3.10.1",
     "lucide-react": "^1.17.0",
     "next": "16.2.7",
+    "pdf-parse": "^2.4.5",
+    "pdf2json": "^4.0.3",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "sql.js": "^1.14.1",
@@ -103,6 +109,7 @@
     "electron-builder": "^26.0.12",
     "eslint": "^9",
     "eslint-config-next": "16.2.7",
+    "gh-pages": "^6.3.0",
     "tailwindcss": "^4",
     "typescript": "^5",
     "wait-on": "^9.0.10"

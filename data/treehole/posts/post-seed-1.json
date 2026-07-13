@@ -1,0 +1,65 @@
+{
+  "id": "post-seed-1",
+  "content": "今天被领导骂了一顿，明明不是我的错...回家路上风好大，眼泪差点掉下来。为什么努力了还是不被看见呢？",
+  "emotion": "😔",
+  "emotionLabel": "委屈",
+  "anonymous": true,
+  "userId": "u3",
+  "userName": "云上猫",
+  "userAvatar": "🐱",
+  "likes": 23,
+  "commentCount": 5,
+  "createdAt": "2026-07-12T12:24:27.532Z",
+  "comments": [
+    {
+      "id": "c-post-seed-1-0",
+      "postId": "post-seed-1",
+      "userId": "u5",
+      "userName": "小透明",
+      "userAvatar": "🐚",
+      "content": "我最近也在经历这些，一起加油吧 💪",
+      "likes": 4,
+      "createdAt": "2026-07-12T08:04:43.372Z"
+    },
+    {
+      "id": "c-post-seed-1-1",
+      "postId": "post-seed-1",
+      "userId": "u2",
+      "userName": "夜读人",
+      "userAvatar": "📖",
+      "content": "谢谢你愿意分享，给你一个拥抱 🤗",
+      "likes": 13,
+      "createdAt": "2026-07-12T05:23:58.565Z"
+    },
+    {
+      "id": "c-post-seed-1-2",
+      "postId": "post-seed-1",
+      "userId": "u3",
+      "userName": "云上猫",
+      "userAvatar": "🐱",
+      "content": "都会好起来的，相信自己 ✨",
+      "likes": 9,
+      "createdAt": "2026-07-11T18:56:32.501Z"
+    },
+    {
+      "id": "c-post-seed-1-3",
+      "postId": "post-seed-1",
+      "userId": "u7",
+      "userName": "旧时光",
+      "userAvatar": "🕰️",
+      "content": "抱抱你，我也有过类似的感受 🌧️",
+      "likes": 18,
+      "createdAt": "2026-07-11T16:16:56.032Z"
+    },
+    {
+      "id": "c-post-seed-1-4",
+      "postId": "post-seed-1",
+      "userId": "u1",
+      "userName": "林间漫步",
+      "userAvatar": "🌿",
+      "content": "我懂，那种感觉真的很难受",
+      "likes": 14,
+      "createdAt": "2026-07-12T04:28:43.956Z"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { callAgent } from "@/lib/agents/client"
 import { getSkillDefinition, getAllMemoryProfiles } from "@/lib/agents/loader"
+import { enhancePrompt } from "@/lib/ai-enhance"
 
 export async function POST(request: NextRequest) {
   try {
@@ -14,7 +15,7 @@ export async function POST(request: NextRequest) {
     const memoryProfiles = getAllMemoryProfiles()
 
     const result = await callAgent({
-      systemPrompt: skillDef,
+      systemPrompt: enhancePrompt(skillDef),
       memoryContext: `用户标定的情绪：${emotion || "未标定"}\n\n${memoryProfiles}`,
       userInput: content,
     })

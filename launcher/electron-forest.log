@@ -206,3 +206,58 @@
 [2026-07-01 10:21:12] Killing previous instance PID=17892
 [2026-07-01 10:21:14] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
 [2026-07-01 10:21:14] Electron process started, PID=2072
+[2026-07-03 09:55:16] ========== Forest Electron Launcher Starting ==========
+[2026-07-03 09:55:16] Killing previous instance PID=18764
+[2026-07-03 09:55:17] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-03 09:55:20] Electron process started, PID=8712
+[2026-07-03 09:55:54] ========== Forest Electron Launcher Starting ==========
+[2026-07-03 09:55:54] Killing previous instance PID=10256
+[2026-07-03 09:55:55] Killing stale server on port 3000, PID=12932
+[2026-07-03 09:55:56] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-03 09:55:56] Electron process started, PID=11428
+[2026-07-06 09:02:53] ========== Forest Electron Launcher Starting ==========
+[2026-07-06 09:02:53] Killing previous instance PID=15292
+[2026-07-06 09:02:53] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-06 09:02:56] Electron process started, PID=12820
+[2026-07-06 09:03:28] ========== Forest Electron Launcher Starting ==========
+[2026-07-06 09:03:28] Killing previous instance PID=2988
+[2026-07-06 09:03:29] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-06 09:03:30] Electron process started, PID=24292
+[2026-07-07 08:38:18] ========== Forest Electron Launcher Starting ==========
+[2026-07-07 08:38:18] Killing previous instance PID=24476
+[2026-07-07 08:38:19] Fresh boot detected, waiting 8s for system init...
+[2026-07-07 08:38:27] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-07 08:38:30] Electron process started, PID=19836
+[2026-07-07 08:38:48] ========== Forest Electron Launcher Starting ==========
+[2026-07-07 08:38:48] Killing previous instance PID=6976
+[2026-07-07 08:38:49] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-07 08:38:49] Electron process started, PID=22100
+[2026-07-08 08:17:32] ========== Forest Electron Launcher Starting ==========
+[2026-07-08 08:17:32] Killing previous instance PID=21932
+[2026-07-08 08:17:32] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-08 08:17:35] Electron process started, PID=22664
+[2026-07-08 08:17:50] ========== Forest Electron Launcher Starting ==========
+[2026-07-08 08:17:50] Killing previous instance PID=23360
+[2026-07-08 08:17:52] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-08 08:17:52] Electron process started, PID=3560
+[2026-07-09 10:21:49] ========== Forest Electron Launcher Starting ==========
+[2026-07-09 10:21:50] Killing previous instance PID=21844
+[2026-07-09 10:21:50] Fresh boot detected, waiting 8s for system init...
+[2026-07-09 10:21:58] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-09 10:22:02] Electron process started, PID=18032
+[2026-07-09 10:22:29] ========== Forest Electron Launcher Starting ==========
+[2026-07-09 10:22:29] Killing previous instance PID=18052
+[2026-07-09 10:22:30] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-09 10:22:30] Electron process started, PID=6996
+[2026-07-09 10:31:15] Electron exited with code -1
+[2026-07-09 10:50:06] ========== Forest Electron Launcher Starting ==========
+[2026-07-09 10:50:07] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-09 10:50:07] Electron process started, PID=2240
+[2026-07-13 08:39:58] ========== Forest Electron Launcher Starting ==========
+[2026-07-13 08:39:59] Fresh boot detected, waiting 8s for system init...
+[2026-07-13 08:40:07] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-13 08:40:08] Electron process started, PID=1564
+[2026-07-13 13:27:41] ========== Forest Electron Launcher Starting ==========
+[2026-07-13 13:27:41] Stale lock from PID=13592, taking over
+[2026-07-13 13:27:41] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-13 13:27:43] Electron process started, PID=19716

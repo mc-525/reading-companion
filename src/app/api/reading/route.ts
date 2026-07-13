@@ -4,10 +4,48 @@ import { getSkillDefinition, getSchema } from "@/lib/agents/loader"
 import { insertReadingNote, isDatabaseAvailable } from "@/lib/db"
 import { readingInputSchema, validate, ValidationError } from "@/lib/validators"
 import { extractJSON, resilientCall } from "@/lib/ai-utils"
+import { enhancePrompt, ensureReferences } from "@/lib/ai-enhance"
 import fs from "fs"
 import path from "path"
 
-const DATA_DIR = path.join(process.cwd(), "..", "personal-research-os", "data", "reading_notes")
+async function analyzeEmotionAndRecommendBook(content: string): Promise<any> {
+  try {
+    const emotionPrompt = `请分析以下阅读内容引发的情绪状态，并根据情绪推荐一本相关的书籍。
+
+阅读内容：
+${content.slice(0, 2000)}
+
+请严格按照以下JSON格式返回（不要包含任何其他文字，只返回JSON）：
+{
+  "emotion": "情绪标签（如：震撼、释然、感动、困惑、平静、悲伤、兴奋、迷茫等，2-4个字）",
+  "emotionDetail": "对情绪的简短分析（1-2句话，说明为什么会引发这种情绪）",
+  "response": "针对情绪的温暖回应（2-3句话，共情、理解、支持）",
+  "bookTitle": "推荐的书籍名称",
+  "bookAuthor": "作者",
+  "bookReason": "推荐理由（为什么这本书适合当前情绪状态，1-2句话）"
+}`
+
+    const result = await callAgent({
+      systemPrompt: "你是一个情绪分析师和书籍推荐顾问。你擅长从文字中识别情绪，并推荐合适的书籍。请严格按照JSON格式返回。",
+      userInput: emotionPrompt,
+      temperature: 0.7,
+      maxTokens: 512,
+    })
+
+    if (result) {
+      const jsonMatch = result.match(/\{[\s\S]*\}/)
+      if (jsonMatch) {
+        return JSON.parse(jsonMatch[0])
+      }
+    }
+    return null
+  } catch (e) {
+    console.error("emotion analysis error:", e)
+    return null
+  }
+}
+
+const DATA_DIR = path.join(process.cwd(), "data", "reading_notes")
 
 function ensureDataDir() {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true })
@@ -53,11 +91,12 @@ ${schemaStr}`
 
     // 3. Call AI with retry + circuit breaker
     const result = await resilientCall("reading-analyst", () =>
-      callAgent({ systemPrompt, userInput: content })
+      callAgent({ systemPrompt: enhancePrompt(systemPrompt), userInput: content })
     )
 
     // 4. Robust parse
     const parsed = extractJSON(result)
+    ensureReferences(parsed)
 
     // 5. Enrich
     const enriched = {
@@ -69,14 +108,17 @@ ${schemaStr}`
       },
     }
 
-    // 6. Save
+    // 7. Save
     if (isDatabaseAvailable()) {
       await insertReadingNote(enriched)
     } else {
       saveResultToJSON(enriched)
     }
 
-    return NextResponse.json({ success: true, data: enriched })
+    // 8. Emotion analysis & book recommendation (non-blocking via concurrent)
+    const emotionAnalysis = await analyzeEmotionAndRecommendBook(content)
+
+    return NextResponse.json({ success: true, data: enriched, emotionAnalysis })
   } catch (error) {
     if (error instanceof ValidationError) {
       return NextResponse.json({ error: error.message }, { status: 400 })

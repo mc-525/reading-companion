@@ -1,0 +1,95 @@
+{
+  "id": "post-seed-3",
+  "content": "失眠的第三个晚上，脑子里全是乱七八糟的事情。明天还要早起，可是越想睡越睡不着...有没有人也睡不着的？",
+  "emotion": "🌙",
+  "emotionLabel": "失眠",
+  "anonymous": true,
+  "userId": "u5",
+  "userName": "小透明",
+  "userAvatar": "🐚",
+  "likes": 67,
+  "commentCount": 8,
+  "createdAt": "2026-07-12T06:24:27.534Z",
+  "comments": [
+    {
+      "id": "c-post-seed-3-0",
+      "postId": "post-seed-3",
+      "userId": "u7",
+      "userName": "旧时光",
+      "userAvatar": "🕰️",
+      "content": "我懂，那种感觉真的很难受",
+      "likes": 4,
+      "createdAt": "2026-07-12T08:56:22.436Z"
+    },
+    {
+      "id": "c-post-seed-3-1",
+      "postId": "post-seed-3",
+      "userId": "u6",
+      "userName": "南方暖阳",
+      "userAvatar": "☀️",
+      "content": "说出来就好多了，这里有人听你说",
+      "likes": 19,
+      "createdAt": "2026-07-11T22:50:21.138Z"
+    },
+    {
+      "id": "c-post-seed-3-2",
+      "postId": "post-seed-3",
+      "userId": "u1",
+      "userName": "林间漫步",
+      "userAvatar": "🌿",
+      "content": "抱抱你，我也有过类似的感受 🌧️",
+      "likes": 0,
+      "createdAt": "2026-07-11T23:08:31.034Z"
+    },
+    {
+      "id": "c-post-seed-3-3",
+      "postId": "post-seed-3",
+      "userId": "u2",
+      "userName": "夜读人",
+      "userAvatar": "📖",
+      "content": "我最近也在经历这些，一起加油吧 💪",
+      "likes": 0,
+      "createdAt": "2026-07-11T20:51:41.507Z"
+    },
+    {
+      "id": "c-post-seed-3-4",
+      "postId": "post-seed-3",
+      "userId": "u5",
+      "userName": "小透明",
+      "userAvatar": "🐚",
+      "content": "深夜看到你的文字，感觉被理解了",
+      "likes": 5,
+      "createdAt": "2026-07-12T06:17:17.647Z"
+    },
+    {
+      "id": "c-post-seed-3-5",
+      "postId": "post-seed-3",
+      "userId": "u4",
+      "userName": "山谷风",
+      "userAvatar": "🍃",
+      "content": "你已经很棒了，不用那么累的",
+      "likes": 15,
+      "createdAt": "2026-07-12T11:02:26.964Z"
+    },
+    {
+      "id": "c-post-seed-3-6",
+      "postId": "post-seed-3",
+      "userId": "u3",
+      "userName": "云上猫",
+      "userAvatar": "🐱",
+      "content": "都会好起来的，相信自己 ✨",
+      "likes": 8,
+      "createdAt": "2026-07-12T11:46:05.498Z"
+    },
+    {
+      "id": "c-post-seed-3-7",
+      "postId": "post-seed-3",
+      "userId": "u8",
+      "userName": "海边捡贝壳",
+      "userAvatar": "🐚",
+      "content": "谢谢你愿意分享，给你一个拥抱 🤗",
+      "likes": 1,
+      "createdAt": "2026-07-11T19:44:46.178Z"
+    }
+  ]
+}

@@ -1,13 +1,51 @@
 import { NextRequest, NextResponse } from "next/server"
 import { callAgent } from "@/lib/agents/client"
 import { getAllMemoryProfiles } from "@/lib/agents/loader"
+import { enhancePrompt, ensureReferences } from "@/lib/ai-enhance"
 import fs from "fs"
 import path from "path"
+
+async function analyzeEmotionAndRecommendBook(content: string): Promise<any> {
+  try {
+    const emotionPrompt = `请分析以下视频内容引发的情绪状态，并根据情绪推荐一本相关的书籍。
+
+视频内容：
+${content.slice(0, 2000)}
+
+请严格按照以下JSON格式返回（不要包含任何其他文字，只返回JSON）：
+{
+  "emotion": "情绪标签（如：震撼、释然、感动、困惑、平静、悲伤、兴奋、迷茫等，2-4个字）",
+  "emotionDetail": "对情绪的简短分析（1-2句话，说明为什么会引发这种情绪）",
+  "response": "针对情绪的温暖回应（2-3句话，共情、理解、支持）",
+  "bookTitle": "推荐的书籍名称",
+  "bookAuthor": "作者",
+  "bookReason": "推荐理由（为什么这本书适合当前情绪状态，1-2句话）"
+}`
+
+    const result = await callAgent({
+      systemPrompt: "你是一个情绪分析师和书籍推荐顾问。你擅长从文字中识别情绪，并推荐合适的书籍。请严格按照JSON格式返回。",
+      userInput: emotionPrompt,
+      temperature: 0.7,
+      maxTokens: 512,
+    })
+
+    if (result) {
+      const jsonMatch = result.match(/\{[\s\S]*\}/)
+      if (jsonMatch) {
+        return JSON.parse(jsonMatch[0])
+      }
+    }
+    return null
+  } catch (e) {
+    console.error("emotion analysis error:", e)
+    return null
+  }
+}
 import { exec } from "child_process"
 import { promisify } from "util"
 
 const execAsync = promisify(exec)
-const DATA_DIR = path.join(process.cwd(), "..", "personal-research-os", "data", "reading_notes")
+const DATA_DIR = path.join(process.cwd(), "data", "reading_notes")
 
 function ensureDir() {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true })
@@ -49,7 +87,9 @@ async function ytDlpExtract(url: string): Promise<{
     // Use --write-auto-sub to get auto-generated subtitles, --write-subs for manual
     // --skip-download to avoid downloading the video itself
     // --sub-lang for Chinese + English subtitles
-    const cmd = `python -m yt_dlp --dump-json --no-warnings --skip-download --write-auto-sub --sub-lang "zh-Hans,zh,en,en-US" --convert-subs srt ${JSON.stringify(url)}`
+    // --socket-timeout to fail fast on unreachable hosts
+    // Add --no-check-certificates for platforms with certificate issues
+    const cmd = `python -m yt_dlp --dump-json --no-warnings --skip-download --write-auto-sub --sub-lang "zh-Hans,zh,en,en-US" --convert-subs srt --socket-timeout 15 --retries 2 --no-check-certificates --extractor-args "douyin:api_hostname=www.douyin.com" ${JSON.stringify(url)}`
     const { stdout } = await execAsync(cmd, { timeout: 30000, maxBuffer: 2 * 1024 * 1024 })
     const data = JSON.parse(stdout)
 
@@ -103,10 +143,14 @@ async function fetchBilibiliInfo(videoId: string): Promise<{ title: string; desc
     const infoUrl = `https://api.bilibili.com/x/web-interface/view?bvid=${videoId}`
     const infoResp = await fetch(infoUrl, {
       headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-        "Referer": "https://www.bilibili.com/",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "Referer": `https://www.bilibili.com/video/${videoId}/`,
+        "Accept": "application/json, text/plain, */*",
+        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+        "Origin": "https://www.bilibili.com",
       },
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(10000),
+      cache: "no-store",
     })
     if (!infoResp.ok) return null
     const json = await infoResp.json()
@@ -175,27 +219,143 @@ async function fetchYoutubeInfo(videoId: string): Promise<{ title: string; descr
   return transcript ? { title, description, transcript } : null
 }
 
-async function fetchPageTitle(url: string): Promise<string> {
+function decodeHtmlEntities(str: string): string {
+  return str
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&#x27;/g, "'")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&#(\d+);/g, (_, num) => String.fromCharCode(parseInt(num)))
+}
+
+function extractMetaFromHtml(html: string): { title: string; description: string; keywords: string; ogTitle: string; ogDescription: string; ogImage: string } {
+  let title = ""
+  let description = ""
+  let keywords = ""
+  let ogTitle = ""
+  let ogDescription = ""
+  let ogImage = ""
+
+  const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)
+  if (titleMatch) title = decodeHtmlEntities(titleMatch[1].trim())
+
+  const descMatch = html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i)
+  if (descMatch) description = decodeHtmlEntities(descMatch[1].trim())
+
+  const kwMatch = html.match(/<meta[^>]+name=["']keywords["'][^>]+content=["']([^"']+)["']/i)
+  if (kwMatch) keywords = decodeHtmlEntities(kwMatch[1].trim())
+
+  const ogTitleMatch = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)
+  if (ogTitleMatch) ogTitle = decodeHtmlEntities(ogTitleMatch[1].trim())
+
+  const ogDescMatch = html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i)
+  if (ogDescMatch) ogDescription = decodeHtmlEntities(ogDescMatch[1].trim())
+
+  const ogImageMatch = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)
+  if (ogImageMatch) ogImage = decodeHtmlEntities(ogImageMatch[1].trim())
+
+  return { title, description, keywords, ogTitle, ogDescription, ogImage }
+}
+
+async function fetchPageMeta(url: string): Promise<{ title: string; description: string; keywords: string; ogTitle: string; ogDescription: string }> {
   try {
     const res = await fetch(url, {
-      headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
-      signal: AbortSignal.timeout(8000),
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+      },
+      signal: AbortSignal.timeout(10000),
+      redirect: "follow",
     })
+    if (!res.ok) return { title: "", description: "", keywords: "", ogTitle: "", ogDescription: "" }
     const html = await res.text()
-    const tMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i)
-    return tMatch ? tMatch[1].trim() : ""
+    const meta = extractMetaFromHtml(html)
+    return meta
   } catch {
-    return ""
+    return { title: "", description: "", keywords: "", ogTitle: "", ogDescription: "" }
+  }
+}
+
+async function fetchDouyinInfo(url: string): Promise<{ title: string; description: string; transcript: string } | null> {
+  try {
+    // 抖音反爬严格，尝试多种方式获取信息
+    // 方法1: 直接抓取页面，尝试提取 SSR 数据
+    const res = await fetch(url, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+        "Referer": "https://www.douyin.com/",
+      },
+      signal: AbortSignal.timeout(12000),
+      redirect: "follow",
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+    const meta = extractMetaFromHtml(html)
+
+    let title = meta.ogTitle || meta.title || ""
+    let description = meta.ogDescription || meta.description || ""
+
+    // 尝试从页面脚本中提取 RENDER_DATA 或 window._ROUTER_DATA
+    const renderMatch = html.match(/window\.__INITIAL_PROPS__\s*=\s*(\{[\s\S]*?\});?\s*<\/script>/)
+      || html.match(/window\._ROUTER_DATA\s*=\s*(\{[\s\S]*?\});?\s*<\/script>/)
+      || html.match(/id="RENDER_DATA"[^>]*>([\s\S]*?)<\/script>/)
+
+    if (renderMatch) {
+      try {
+        let raw = renderMatch[1]
+        // 如果是 URL 编码的
+        if (raw.includes("%7B")) {
+          raw = decodeURIComponent(raw)
+        }
+        const data = JSON.parse(raw)
+        // 尝试从常见路径提取视频信息
+        const aweme = data?.aweme?.detail?.aweme_list?.[0]
+          || data?.itemList?.[0]
+          || data?.videoData?.[0]
+          || data?.state?.videoData?.awemeList?.[0]
+        if (aweme) {
+          title = aweme.desc || aweme.share_info?.share_title || title
+          description = aweme.desc || description
+          // 尝试提取字幕/文本
+          if (aweme.video?.subtitle_urls?.length > 0) {
+            try {
+              const subUrl = aweme.video.subtitle_urls[0]
+              const subResp = await fetch(subUrl, { signal: AbortSignal.timeout(8000) })
+              if (subResp.ok) {
+                const subData = await subResp.json()
+                const subText = subData?.body?.map((s: any) => s.content || "").join(" ") || ""
+                if (subText) return { title, description, transcript: subText }
+              }
+            } catch {}
+          }
+        }
+      } catch {}
+    }
+
+    if (title || description) {
+      return { title, description, transcript: "" }
+    }
+    return null
+  } catch (err: any) {
+    console.warn("[video] douyin direct fetch failed:", err.message?.slice(0, 100) || err)
+    return null
   }
 }
 
 async function fetchVideoInfo(url: string, platform: string): Promise<{
-  title: string; description: string; transcript: string; hasTranscript: boolean
+  title: string; description: string; transcript: string; hasTranscript: boolean; keywords: string
 }> {
   let title = ""
   let description = ""
   let transcript = ""
   let hasTranscript = false
+  let keywords = ""
 
   // Strategy 1: yt-dlp (works for YouTube, B站, and many others)
   const ytResult = await ytDlpExtract(url)
@@ -204,7 +364,7 @@ async function fetchVideoInfo(url: string, platform: string): Promise<{
     description = ytResult.description
     transcript = ytResult.transcript
     hasTranscript = transcript.length > 100
-    if (hasTranscript) return { title, description, transcript, hasTranscript }
+    if (hasTranscript) return { title, description, transcript, hasTranscript, keywords }
   }
 
   // Strategy 2: Platform-specific APIs
@@ -217,7 +377,7 @@ async function fetchVideoInfo(url: string, platform: string): Promise<{
       description = description || biliResult.description
       transcript = transcript || biliResult.transcript
       hasTranscript = transcript.length > 100
-      if (hasTranscript) return { title, description, transcript, hasTranscript }
+      if (hasTranscript) return { title, description, transcript, hasTranscript, keywords }
     }
   }
 
@@ -228,18 +388,45 @@ async function fetchVideoInfo(url: string, platform: string): Promise<{
       description = description || ytResult2.description
       transcript = transcript || ytResult2.transcript
       hasTranscript = transcript.length > 100
-      if (hasTranscript) return { title, description, transcript, hasTranscript }
+      if (hasTranscript) return { title, description, transcript, hasTranscript, keywords }
     }
   }
 
-  // Strategy 3: Generic page title fallback
-  if (!title) {
-    title = await fetchPageTitle(url)
+  // Strategy 2b: Douyin direct fetch (anti-crawl workaround)
+  if (platform === "抖音") {
+    const douyinResult = await fetchDouyinInfo(url)
+    if (douyinResult) {
+      title = title || douyinResult.title
+      description = description || douyinResult.description
+      transcript = transcript || douyinResult.transcript
+      hasTranscript = transcript.length > 100
+      if (hasTranscript) return { title, description, transcript, hasTranscript, keywords }
+    }
+  }
+
+  // Strategy 3: Full page meta extraction (og:title, og:description, meta tags)
+  const pageMeta = await fetchPageMeta(url)
+  if (pageMeta) {
+    title = title || pageMeta.ogTitle || pageMeta.title
+    description = description || pageMeta.ogDescription || pageMeta.description
+    keywords = pageMeta.keywords || ""
+  }
+
+  // Strategy 4: If we have title + decent description, use description as transcript base
+  if (!hasTranscript && title && (description.length > 20 || keywords.length > 5)) {
+    const combined = [
+      title ? `标题：${title}` : "",
+      description ? `简介：${description}` : "",
+      keywords ? `关键词：${keywords}` : "",
+    ].filter(Boolean).join("\n\n")
+    if (combined.length > 50) {
+      transcript = combined
+    }
   }
 
   hasTranscript = transcript.length > 100
 
-  return { title, description, transcript, hasTranscript }
+  return { title, description, transcript, hasTranscript, keywords }
 }
 
 export async function GET() {
@@ -258,9 +445,9 @@ export async function GET() {
 }
 
 const PLATFORM_FALLBACK_MESSAGES: Record<string, string> = {
-  "抖音": "抖音视频受反爬保护，无法自动获取内容和字幕。建议：\n1. 将视频文字内容粘贴到笔记框中\n2. 或直接写观后心得\n3. 也可以尝试粘贴视频的分享文案",
-  "小红书": "小红书链接无法直接获取内容。建议：\n1. 复制笔记文字粘贴到笔记框\n2. 或者直接写看完后的感想",
-  "快手": "快手视频受平台限制无法自动提取。建议：手动粘贴视频文案或写观后笔记。",
+  "抖音": "抖音反爬较强，已尝试多种提取方式但内容较少。可补充：\n1. 在上方笔记框粘贴视频文案或字幕\n2. 或直接写你对这段视频的感受和思考\n3. AI 会结合你写的内容进行分析",
+  "小红书": "小红书链接内容较少。建议：\n1. 复制笔记文字粘贴到笔记框\n2. 或者直接写看完后的感想",
+  "快手": "快手视频内容提取受限。建议：手动粘贴视频文案或写观后笔记。",
   "微博": "微博内容可能受限。建议：复制微博文字内容到笔记框。",
   "知乎": "知乎回答可能无法直接获取。建议：复制感兴趣的内容到笔记框。",
 }
@@ -273,11 +460,11 @@ export async function POST(request: NextRequest) {
     }
 
     const platform = detectPlatform(url)
-    const { title, description, transcript, hasTranscript } = await fetchVideoInfo(url, platform)
-    const hasContent = hasTranscript || (description && description.length > 50)
+    const { title, description, transcript, hasTranscript, keywords } = await fetchVideoInfo(url, platform)
+    const hasAnyContent = hasTranscript || title.length > 2 || description.length > 10 || (note && note.trim().length > 0)
 
-    // No content at all and no user note → return helpful guidance
-    if (!hasContent && !note) {
+    // Absolutely nothing → return helpful guidance
+    if (!hasAnyContent) {
       const fallback = PLATFORM_FALLBACK_MESSAGES[platform]
         || `无法获取该链接的内容（平台：${platform}）。建议：\n1. 手动粘贴视频文案到笔记框\n2. 或写下你的观后笔记\n3. 再点击 AI 分析`
 
@@ -285,19 +472,19 @@ export async function POST(request: NextRequest) {
         success: true,
         data: {
           platform,
-          title: title || undefined,
           source: "no_content",
           content_summary: fallback,
           _meta: {
             id: `vn-${Date.now()}`,
             url,
             platform,
-            title: title || "未知标题",
+            title: "未知标题",
             has_transcript: false,
             user_note: note || "",
             created_at: new Date().toISOString(),
           },
         },
+        emotionAnalysis: null,
       })
     }
 
@@ -333,8 +520,22 @@ export async function POST(request: NextRequest) {
   "mind_map": "用4层以上缩进文本绘制完整思维导图。格式：\\n主题\\n  分支一\\n    子要点1\\n    子要点2\\n      细节A\\n      细节B\\n  分支二\\n    ...（至少展开到第4层）",
   "deep_questions": ["基于视频内容提出的5个值得深入思考/讨论的问题"],
   "emotions_evoked": ["视频引发的情感/情绪（如：启发、震撼、温暖、紧迫感等），至少4个"],
-  "further_reading": ["3-5个相关主题的延伸阅读建议"]
-}`
+  "further_reading": ["3-5个相关主题的延伸阅读建议"],
+  "timeline": [
+    { "time": "00:00", "section": "第一部分标题", "summary": "该部分核心内容摘要" },
+    { "time": "03:15", "section": "第二部分标题", "summary": "该部分核心内容摘要" },
+    { "time": "07:30", "section": "第三部分标题", "summary": "该部分核心内容摘要" },
+    { "time": "12:00", "section": "第四部分标题", "summary": "该部分核心内容摘要" },
+    { "time": "16:45", "section": "第五部分标题", "summary": "该部分核心内容摘要" }
+  ]
+}
+
+timeline 要求：
+- 根据字幕内容的逻辑顺序，将视频分为5-8个章节/部分
+- 每个部分标注一个大致的时间点（根据字幕长度估算），格式为 MM:SS
+- 每个部分提取一个标题和核心内容摘要
+- 按视频播放顺序排列
+- 每个摘要20-50字`
     } else {
       systemPrompt = `# 角色：Video Analyst — 内容分析师
 
@@ -353,14 +554,26 @@ export async function POST(request: NextRequest) {
   "mind_map": "用缩进文本绘制推定的思维导图（至少3层）",
   "deep_questions": ["基于主题提出的4个值得思考的问题"],
   "emotions_evoked": ["推定的情绪触发，至少3个"],
-  "further_reading": ["3个延伸阅读方向"]
-}`
+  "further_reading": ["3个延伸阅读方向"],
+  "timeline": [
+    { "section": "第一部分", "summary": "该部分内容要点" },
+    { "section": "第二部分", "summary": "该部分内容要点" },
+    { "section": "第三部分", "summary": "该部分内容要点" },
+    { "section": "第四部分", "summary": "该部分内容要点" }
+  ]
+}
+
+timeline 要求：
+- 基于标题和描述，推测视频可能的结构
+- 分为3-5个部分
+- 每个部分有一个标题和简短摘要
+- 按逻辑顺序排列`
     }
 
     let parsed: any = {}
     try {
       const result = await callAgent({
-        systemPrompt,
+        systemPrompt: enhancePrompt(systemPrompt),
         memoryContext: `平台：${platform}\n${title ? "标题：" + title : ""}`,
         userInput,
         temperature: 0.6,
@@ -372,14 +585,21 @@ export async function POST(request: NextRequest) {
         const m = result.match(/\{[\s\S]*\}/)
         parsed = m ? JSON.parse(m[0]) : { content_summary: result, raw: result }
       }
+      ensureReferences(parsed)
+      // text fields already polished by callAgent
     } catch (aiErr: any) {
       console.error("[video] AI analysis failed:", aiErr.message)
-      // If AI fails but we have content, return what we have
-      if (hasTranscript) {
+      // If AI fails but we have any content, return what we have
+      if (title || transcript || note) {
+        const summaryBits = []
+        if (title) summaryBits.push(`标题：${title}`)
+        if (description) summaryBits.push(`简介：${description}`)
+        if (transcript && hasTranscript) summaryBits.push(`已获取 ${transcript.length} 字内容`)
+        summaryBits.push("[AI 分析暂时不可用，稍后可重新分析]")
         parsed = {
-          content_summary: `[AI 分析暂时不可用] 已获取到${transcript.length}字的视频内容，稍后可重新分析。`,
-          core_topics: [],
-          raw_transcript: transcript.slice(0, 2000),
+          content_summary: summaryBits.join("\n\n"),
+          core_topics: keywords ? keywords.split(/[,，]/).map(k => k.trim()).filter(Boolean) : [],
+          raw_transcript: transcript ? transcript.slice(0, 2000) : "",
         }
       } else {
         return NextResponse.json({ error: `AI 分析失败：${aiErr.message}` }, { status: 500 })
@@ -401,7 +621,10 @@ export async function POST(request: NextRequest) {
 
     ensureDir()
     fs.writeFileSync(path.join(DATA_DIR, `video-${Date.now()}.json`), JSON.stringify(enriched, null, 2), "utf-8")
-    return NextResponse.json({ success: true, data: enriched })
+
+    const emotionAnalysis = await analyzeEmotionAndRecommendBook(userInput)
+
+    return NextResponse.json({ success: true, data: enriched, emotionAnalysis })
   } catch (error) {
     console.error("Video Agent error:", error)
     return NextResponse.json({ error: error instanceof Error ? error.message : "分析失败" }, { status: 500 })

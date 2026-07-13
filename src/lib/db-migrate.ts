@@ -10,7 +10,7 @@ import {
   insertEmotion, insertReflection,
 } from "./db"
 
-const PROJECT_ROOT = path.join(process.cwd(), "..", "personal-research-os", "data")
+const PROJECT_ROOT = path.join(process.cwd(), "data")
 
 interface MigrationReport {
   reading: { found: number; migrated: number; skipped: number }

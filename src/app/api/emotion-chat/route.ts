@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { callAgent } from "@/lib/agents/client"
+import { enhancePrompt } from "@/lib/ai-enhance"
 
 const TREEHOLE_SYSTEM = `你是一个温柔的树洞朋友，你的名字叫「小暖」。
 
@@ -39,7 +40,7 @@ export async function POST(request: NextRequest) {
       .join("\n")
 
     const reply = await callAgent({
-      systemPrompt,
+      systemPrompt: enhancePrompt(systemPrompt),
       userInput: message,
       memoryContext: historyStr || undefined,
       temperature: 0.75,

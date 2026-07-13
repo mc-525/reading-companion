@@ -4,7 +4,7 @@ import { reflectionInputSchema, validate, ValidationError } from "@/lib/validato
 import fs from "fs"
 import path from "path"
 
-const DATA_DIR = path.join(process.cwd(), "..", "personal-research-os", "data", "reflections")
+const DATA_DIR = path.join(process.cwd(), "data", "reflections")
 
 function ensureDir() {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true })

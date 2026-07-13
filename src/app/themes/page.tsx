@@ -1,7 +1,7 @@
-﻿"use client"
+"use client"
 
 import { useEffect, useState } from "react"
-import { FolderOpen, Plus, Image, Palette, Bookmark, Tag, Grid3x3, X, ExternalLink } from "lucide-react"
+import { FolderOpen, Plus, Image, Palette, Bookmark, Tag, Grid3x3, X, ExternalLink, Trash2, Edit2, Settings, Upload, Loader2 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -14,7 +14,7 @@ const TYPE_LABELS: Record<string, { label: string; icon: string }> = {
 }
 
 const PRESET_COLORS = [
-  "var(--sage)", "var(--rose)", "var(--amber)", "var(--lavender)", "var(--slate)", "var(--terracotta)", "var(--sand)", "var(--sage-dark)",
+  "var(--sage)", "var(--rose)", "var(--amber)", "var(--lavender)", "var(--slate)", "var(--terracotta)", "var(--sand)", "var(--slate-dark)",
 ]
 
 export default function ThemesPage() {
@@ -34,6 +34,31 @@ export default function ThemesPage() {
   const [itemContent, setItemContent] = useState("")
   const [itemSource, setItemSource] = useState("")
   const [addingItem, setAddingItem] = useState(false)
+  const [deletingTheme, setDeletingTheme] = useState<string | null>(null)
+  const [deletingItem, setDeletingItem] = useState<string | null>(null)
+  const [showEditForm, setShowEditForm] = useState(false)
+  const [editName, setEditName] = useState("")
+  const [editDesc, setEditDesc] = useState("")
+  const [editCover, setEditCover] = useState("")
+  const [editColor, setEditColor] = useState("var(--sage)")
+  const [editingTheme, setEditingTheme] = useState<Theme | null>(null)
+  const [uploadingCover, setUploadingCover] = useState(false)
+
+  const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>, target: "edit" | "form") => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploadingCover(true)
+    try {
+      const form = new FormData()
+      form.append("file", file)
+      const res = await fetch("/api/themes/upload", { method: "POST", body: form })
+      const data = await res.json()
+      if (data.success) {
+        if (target === "edit") setEditCover(data.data.coverUrl)
+        else setFormCover(data.data.coverUrl)
+      }
+    } catch {} finally { setUploadingCover(false) }
+  }
 
   const fetchThemes = async () => {
     try { const res = await fetch("/api/themes"); const json = await res.json(); if (json.success) setThemes(json.data) } catch {} finally { setLoading(false) }
@@ -69,6 +94,62 @@ export default function ThemesPage() {
     } catch {} finally { setAddingItem(false) }
   }
 
+  const deleteTheme = async (id: string) => {
+    if (!confirm("确定要删除这个主题吗？主题下的所有内容也会被删除。")) return
+    setDeletingTheme(id)
+    try {
+      const res = await fetch(`/api/themes?id=${id}`, { method: "DELETE" })
+      const json = await res.json()
+      if (json.success) {
+        setThemes((prev) => prev.filter((t) => t.id !== id))
+        if (selectedTheme?.id === id) setSelectedTheme(null)
+      }
+    } catch {} finally { setDeletingTheme(null) }
+  }
+
+  const deleteItem = async (id: string) => {
+    if (!confirm("确定要删除这条主题内容吗？此操作不可撤销。")) return
+    setDeletingItem(id)
+    try {
+      const res = await fetch(`/api/themes-items?id=${id}`, { method: "DELETE" })
+      const json = await res.json()
+      if (json.success) {
+        setItems((prev) => prev.filter((i) => i.id !== id))
+        if (selectedTheme) {
+          setThemes((prev) => prev.map((t) => (t.id === selectedTheme.id ? { ...t, itemCount: Math.max(0, t.itemCount - 1) } : t)))
+          if (selectedTheme) setSelectedTheme({ ...selectedTheme, itemCount: Math.max(0, selectedTheme.itemCount - 1) })
+        }
+      }
+    } catch {} finally { setDeletingItem(null) }
+  }
+
+  const openEditTheme = (theme: Theme) => {
+    setEditingTheme(theme)
+    setEditName(theme.name)
+    setEditDesc(theme.description)
+    setEditCover(theme.coverUrl)
+    setEditColor(theme.color)
+    setShowEditForm(true)
+  }
+
+  const saveEditTheme = async () => {
+    if (!editingTheme || !editName.trim()) return
+    try {
+      const res = await fetch("/api/themes", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: editingTheme.id, name: editName, description: editDesc, coverUrl: editCover, color: editColor }),
+      })
+      const json = await res.json()
+      if (json.success) {
+        setThemes((prev) => prev.map((t) => (t.id === editingTheme.id ? json.data : t)))
+        if (selectedTheme?.id === editingTheme.id) setSelectedTheme(json.data)
+        setShowEditForm(false)
+        setEditingTheme(null)
+      }
+    } catch {}
+  }
+
   const themeItems = selectedTheme ? items.filter((i) => i.themeId === selectedTheme.id) : []
 
   return (
@@ -76,7 +157,7 @@ export default function ThemesPage() {
       <div className="flex items-center justify-between mb-8">
         <div>
           <h1 className="text-3xl font-bold flex items-center gap-3" style={{ color: "var(--text)" }}>
-            <Grid3x3 className="w-7 h-7" style={{ color: "var(--sage)" }} /> 主题画廓
+            <Grid3x3 className="w-7 h-7" style={{ color: "var(--slate)" }} /> 主题画廓
           </h1>
           <p className="text-sm mt-1" style={{ color: "var(--text-muted)" }}>创建主题，收集灵感</p>
         </div>
@@ -86,8 +167,8 @@ export default function ThemesPage() {
       </div>
 
       {showForm && (
-        <Card className="mb-8" style={{ borderColor: "var(--sage-light)" }}>
-          <CardHeader className="pb-3"><CardTitle className="text-lg flex items-center gap-2"><Palette className="w-5 h-5" style={{ color: "var(--sage)" }} /> 创建新主题</CardTitle></CardHeader>
+        <Card className="mb-8" style={{ borderColor: "var(--slate-light)" }}>
+          <CardHeader className="pb-3"><CardTitle className="text-lg flex items-center gap-2"><Palette className="w-5 h-5" style={{ color: "var(--slate)" }} /> 创建新主题</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
@@ -96,9 +177,15 @@ export default function ThemesPage() {
                   placeholder="例如：存在主义、奇幻之旅..." value={formName} onChange={(e) => setFormName(e.target.value)} />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1" style={{ color: "var(--text-muted)" }}>封面图 URL</label>
-                <input className="w-full rounded-xl border px-3 py-2 text-sm outline-none" style={{ borderColor: "var(--border)", background: "var(--bg-card)", color: "var(--text)" }}
-                  placeholder="可选，留空自动渐变" value={formCover} onChange={(e) => setFormCover(e.target.value)} />
+                <label className="block text-sm font-medium mb-1" style={{ color: "var(--text-muted)" }}>封面图</label>
+                <div className="flex gap-2">
+                  <input className="flex-1 rounded-xl border px-3 py-2 text-sm outline-none" style={{ borderColor: "var(--border)", background: "var(--bg-card)", color: "var(--text)" }}
+                    placeholder="可选，留空使用主题色" value={formCover} onChange={(e) => setFormCover(e.target.value)} />
+                  <label className="flex items-center gap-1 rounded-xl px-3 py-2 text-sm border cursor-pointer hover:bg-[var(--bg-soft)] transition-colors shrink-0" style={{ borderColor: "var(--border)", color: "var(--text-muted)" }}>
+                    {uploadingCover ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                    <input type="file" accept="image/*" className="hidden" onChange={(e) => handleCoverUpload(e, "form")} disabled={uploadingCover} />
+                  </label>
+                </div>
               </div>
               <div className="md:col-span-2">
                 <label className="block text-sm font-medium mb-1" style={{ color: "var(--text-muted)" }}>描述</label>
@@ -134,18 +221,26 @@ export default function ThemesPage() {
         <div className="text-center py-20">
           <div className="text-5xl mb-4">📨</div>
           <p style={{ color: "var(--text-muted)" }} className="mb-4">还没有任何主题</p>
-          <Button onClick={() => setShowForm(true)} variant="outline" style={{ borderColor: "var(--sage-light)", color: "var(--sage-dark)" }}><Plus className="w-4 h-4 mr-1" /> 创建第一个主题</Button>
+          <Button onClick={() => setShowForm(true)} variant="outline" style={{ borderColor: "var(--slate-light)", color: "var(--slate-dark)" }}><Plus className="w-4 h-4 mr-1" /> 创建第一个主题</Button>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {themes.map((theme) => (
-            <Card key={theme.id} className="group overflow-hidden border-0 shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer hover:-translate-y-1"
+            <Card key={theme.id} className="group overflow-hidden border-0 shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer hover:-translate-y-1 relative"
               onClick={() => setSelectedTheme(theme)}>
               <div className="h-32 relative flex items-end p-4" style={{ background: theme.coverUrl ? `url(${theme.coverUrl}) center/cover` : `${theme.color}22` }}>
                 {!theme.coverUrl && <Image className="w-8 h-8 absolute top-3 right-3" style={{ color: `${theme.color}40` }} />}
                 <Badge className="backdrop-blur-sm" style={{ background: "var(--bg-card)", borderColor: theme.color }} variant="outline">
                   <FolderOpen className="w-3 h-3 mr-1" /> {theme.itemCount} 项
                 </Badge>
+                <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
+                  <button onClick={() => openEditTheme(theme)} className="w-7 h-7 rounded-full bg-black/30 hover:bg-black/50 text-white flex items-center justify-center backdrop-blur-sm transition-colors" title="编辑主题">
+                    <Edit2 className="w-3.5 h-3.5" />
+                  </button>
+                  <button onClick={() => deleteTheme(theme.id)} disabled={deletingTheme === theme.id} className="w-7 h-7 rounded-full bg-black/30 hover:bg-red-500/70 text-white flex items-center justify-center backdrop-blur-sm transition-colors" title="删除主题">
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
               <CardContent className="p-4">
                 <div className="flex items-start justify-between">
@@ -178,13 +273,18 @@ export default function ThemesPage() {
             <div className="flex-1 overflow-y-auto p-6 space-y-3">
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-sm font-medium flex items-center gap-1" style={{ color: "var(--text-muted)" }}><Bookmark className="w-4 h-4" /> 收藏内容（{themeItems.length}）</h3>
-                <Button variant="outline" size="sm" onClick={() => setShowAddItem(p => !p)} className="gap-1 text-xs" style={{ borderColor: "var(--sage-light)", color: "var(--sage-dark)" }}>
-                  <Plus className="w-3 h-3" /> {showAddItem ? "取消" : "添加内容"}
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="sm" onClick={() => openEditTheme(selectedTheme)} className="gap-1 text-xs" style={{ borderColor: "var(--slate-light)", color: "var(--slate-dark)" }}>
+                    <Settings className="w-3 h-3" /> 主题设置
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => setShowAddItem(p => !p)} className="gap-1 text-xs" style={{ borderColor: "var(--slate-light)", color: "var(--slate-dark)" }}>
+                    <Plus className="w-3 h-3" /> {showAddItem ? "取消" : "添加内容"}
+                  </Button>
+                </div>
               </div>
 
               {showAddItem && (
-                <Card className="card-sm" style={{ borderColor: "var(--sage-light)" }}>
+                <Card className="card-sm" style={{ borderColor: "var(--slate-light)" }}>
                   <CardContent className="p-4 space-y-3">
                     <div className="grid grid-cols-2 gap-3">
                       <div>
@@ -226,13 +326,13 @@ export default function ThemesPage() {
                   <div className="text-3xl mb-2">📯</div>
                   <p className="text-sm">这个主题还没有内容</p>
                   <p className="text-xs mt-1 mb-3">点击上方「添加内容」按钮，粘贴阅读笔记或思考</p>
-                  <Button variant="outline" size="sm" onClick={() => setShowAddItem(true)} className="gap-1" style={{ borderColor: "var(--sage-light)", color: "var(--sage-dark)" }}>
+                  <Button variant="outline" size="sm" onClick={() => setShowAddItem(true)} className="gap-1" style={{ borderColor: "var(--slate-light)", color: "var(--slate-dark)" }}>
                     <Plus className="w-3 h-3" /> 添加第一条内容
                   </Button>
                 </div>
               ) : (
                 themeItems.map((item) => (
-                  <Card key={item.id} className="card-sm">
+                  <Card key={item.id} className="card-sm group">
                     <CardContent className="p-4">
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex-1 min-w-0">
@@ -243,9 +343,13 @@ export default function ThemesPage() {
                           <p className="text-sm line-clamp-3" style={{ color: "var(--text-muted)" }}>{item.content}</p>
                           <div className="flex items-center gap-3 mt-2 text-[10px]" style={{ color: "var(--text-light)" }}>
                             <span>📮 {new Date(item.createdAt).toLocaleDateString("zh-CN")}</span>
-                            {item.sourceUrl && <a href={item.sourceUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1" style={{ color: "var(--sage)" }}><ExternalLink className="w-3 h-3" />来源</a>}
+                            {item.sourceUrl && <a href={item.sourceUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1" style={{ color: "var(--slate)" }}><ExternalLink className="w-3 h-3" />来源</a>}
                           </div>
                         </div>
+                        <button onClick={() => deleteItem(item.id)} disabled={deletingItem === item.id}
+                          className="p-1 rounded-full opacity-0 group-hover:opacity-100 hover:bg-red-50 transition-all flex-shrink-0" title="删除">
+                          <Trash2 className="w-3.5 h-3.5" style={{ color: "var(--terracotta)" }} />
+                        </button>
                       </div>
                     </CardContent>
                   </Card>
@@ -253,6 +357,70 @@ export default function ThemesPage() {
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {showEditForm && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/30 backdrop-blur-sm p-4" onClick={() => { setShowEditForm(false); setEditingTheme(null) }}>
+          <Card className="w-full max-w-lg" style={{ borderColor: "var(--slate-light)" }} onClick={(e) => e.stopPropagation()}>
+            <CardHeader className="pb-3 flex flex-row items-center justify-between">
+              <CardTitle className="text-lg flex items-center gap-2"><Palette className="w-5 h-5" style={{ color: "var(--slate)" }} /> 编辑主题</CardTitle>
+              <button onClick={() => { setShowEditForm(false); setEditingTheme(null) }} className="w-8 h-8 rounded-full hover:bg-gray-100 flex items-center justify-center">
+                <X className="w-4 h-4" style={{ color: "var(--text-muted)" }} />
+              </button>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {editCover && (
+                <div className="h-24 rounded-xl overflow-hidden mb-2" style={{ background: `url(${editCover}) center/cover` }} />
+              )}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium mb-1" style={{ color: "var(--text-muted)" }}>主题名称 *</label>
+                  <input className="w-full rounded-xl border px-3 py-2 text-sm outline-none" style={{ borderColor: "var(--border)", background: "var(--bg-card)", color: "var(--text)" }}
+                    value={editName} onChange={(e) => setEditName(e.target.value)} />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1" style={{ color: "var(--text-muted)" }}>封面图</label>
+                  <div className="flex gap-2">
+                    <input className="flex-1 rounded-xl border px-3 py-2 text-sm outline-none" style={{ borderColor: "var(--border)", background: "var(--bg-card)", color: "var(--text)" }}
+                      placeholder="留空使用主题色" value={editCover} onChange={(e) => setEditCover(e.target.value)} />
+                    <label className="flex items-center gap-1 rounded-xl px-3 py-2 text-sm border cursor-pointer hover:bg-[var(--bg-soft)] transition-colors shrink-0" style={{ borderColor: "var(--border)", color: "var(--text-muted)" }}>
+                      {uploadingCover ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                      <input type="file" accept="image/*" className="hidden" onChange={(e) => handleCoverUpload(e, "edit")} disabled={uploadingCover} />
+                    </label>
+                  </div>
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-medium mb-1" style={{ color: "var(--text-muted)" }}>描述</label>
+                  <input className="w-full rounded-xl border px-3 py-2 text-sm outline-none" style={{ borderColor: "var(--border)", background: "var(--bg-card)", color: "var(--text)" }}
+                    placeholder="简短描述这个主题" value={editDesc} onChange={(e) => setEditDesc(e.target.value)} />
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-2" style={{ color: "var(--text-muted)" }}>主题色</label>
+                <div className="flex items-center gap-3 flex-wrap">
+                  {PRESET_COLORS.map((c) => (
+                    <button key={c} onClick={() => setEditColor(c)}
+                      className={`w-8 h-8 rounded-full transition-all ${editColor === c ? "ring-2 ring-offset-2 scale-110" : "hover:scale-110"}`}
+                      style={{ background: c, "--tw-ring-color": c } as React.CSSProperties} />
+                  ))}
+                  <div className="flex items-center gap-2 ml-2">
+                    <span className="text-xs" style={{ color: "var(--text-light)" }}>自定义</span>
+                    <input type="color" value={editColor.startsWith("var(") ? "#6b8f71" : editColor} onChange={(e) => setEditColor(e.target.value)} className="w-8 h-8 rounded cursor-pointer border-0" />
+                  </div>
+                </div>
+              </div>
+              <div className="flex justify-between items-center pt-2">
+                <button onClick={() => editingTheme && deleteTheme(editingTheme.id)} className="text-sm flex items-center gap-1" style={{ color: "var(--terracotta)" }}>
+                  <Trash2 className="w-4 h-4" /> 删除主题
+                </button>
+                <div className="flex gap-2">
+                  <Button variant="outline" onClick={() => { setShowEditForm(false); setEditingTheme(null) }}>取消</Button>
+                  <Button onClick={saveEditTheme} disabled={!editName.trim()} variant="default">保存</Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
         </div>
       )}
     </div>

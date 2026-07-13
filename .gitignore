@@ -49,3 +49,12 @@ yarn-error.log*
 next-env.d.ts
 personal-research-os/data/
 
+# demo zip files
+*.zip
+
+# launcher logs
+launcher/*.log
+
+# temp files
+_temp_*/
+

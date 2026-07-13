@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import fs from "fs"
 import path from "path"
 
-const DATA_DIR = path.join(process.cwd(), "..", "personal-research-os", "data", "reading_notes")
+const DATA_DIR = path.join(process.cwd(), "data", "reading_notes")
 
 interface ReadingNote {
   _meta?: { id: string; created_at: string; source_text?: string }
@@ -35,10 +35,14 @@ function loadAllNotes(): ReadingNote[] {
 export async function GET() {
   const notes = loadAllNotes()
 
-  // ----
   const topicCount = new Map<string, number>()
   const emotionCount = new Map<string, number>()
   const typeCount = new Map<string, number>()
+  const dateSet = new Set<string>()
+
+  const now = new Date()
+  const monthStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`
+  let thisMonthCount = 0
 
   notes.forEach((note) => {
     note.core_topics?.forEach((t) => topicCount.set(t, (topicCount.get(t) || 0) + 1))
@@ -46,9 +50,13 @@ export async function GET() {
     if (note.content_type) {
       typeCount.set(note.content_type, (typeCount.get(note.content_type) || 0) + 1)
     }
+    const date = note._meta?.created_at?.split("T")[0]
+    if (date) {
+      dateSet.add(date)
+      if (date >= monthStart) thisMonthCount++
+    }
   })
 
-  // Streak ---- localStorage --------------
   const today = new Date().toISOString().split("T")[0]
   const todayNotes = notes.filter((n) => n._meta?.created_at?.startsWith(today))
 
@@ -57,6 +65,9 @@ export async function GET() {
     data: {
       total: notes.length,
       todayCount: todayNotes.length,
+      thisMonth: thisMonthCount,
+      categories: typeCount.size,
+      days: dateSet.size,
       topTopics: [...topicCount.entries()]
         .sort((a, b) => b[1] - a[1])
         .slice(0, 10),

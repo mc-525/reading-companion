@@ -75,7 +75,7 @@ export const bookshelfInputSchema = z.object({
   author: z.string().max(200).optional(),
   notes: z.string().max(5000).optional(),
   sourceNoteId: z.string().max(100).nullable().optional(),
-  coverUrl: z.string().url().max(500).optional().or(z.literal("")),
+  coverUrl: z.string().max(500).optional(),
   status: z.enum(["want", "reading", "done"]).optional(),
   tag: z.string().max(50).optional(),
 })

@@ -1,0 +1,75 @@
+{
+  "id": "post-seed-5",
+  "content": "分手了，三年的感情说散就散。现在一个人坐在我们以前常去的咖啡店，物是人非...",
+  "emotion": "💔",
+  "emotionLabel": "难过",
+  "anonymous": true,
+  "userId": "u7",
+  "userName": "旧时光",
+  "userAvatar": "🕰️",
+  "likes": 34,
+  "commentCount": 6,
+  "createdAt": "2026-07-11T14:24:27.534Z",
+  "comments": [
+    {
+      "id": "c-post-seed-5-0",
+      "postId": "post-seed-5",
+      "userId": "u8",
+      "userName": "海边捡贝壳",
+      "userAvatar": "🐚",
+      "content": "抱抱你，我也有过类似的感受 🌧️",
+      "likes": 7,
+      "createdAt": "2026-07-12T09:42:28.503Z"
+    },
+    {
+      "id": "c-post-seed-5-1",
+      "postId": "post-seed-5",
+      "userId": "u1",
+      "userName": "林间漫步",
+      "userAvatar": "🌿",
+      "content": "我懂，那种感觉真的很难受",
+      "likes": 12,
+      "createdAt": "2026-07-11T15:17:13.265Z"
+    },
+    {
+      "id": "c-post-seed-5-2",
+      "postId": "post-seed-5",
+      "userId": "u2",
+      "userName": "夜读人",
+      "userAvatar": "📖",
+      "content": "深夜看到你的文字，感觉被理解了",
+      "likes": 7,
+      "createdAt": "2026-07-12T14:08:24.552Z"
+    },
+    {
+      "id": "c-post-seed-5-3",
+      "postId": "post-seed-5",
+      "userId": "u6",
+      "userName": "南方暖阳",
+      "userAvatar": "☀️",
+      "content": "都会好起来的，相信自己 ✨",
+      "likes": 18,
+      "createdAt": "2026-07-12T03:30:20.344Z"
+    },
+    {
+      "id": "c-post-seed-5-4",
+      "postId": "post-seed-5",
+      "userId": "u4",
+      "userName": "山谷风",
+      "userAvatar": "🍃",
+      "content": "没关系的，慢慢来，我们都在",
+      "likes": 19,
+      "createdAt": "2026-07-11T19:39:05.030Z"
+    },
+    {
+      "id": "c-post-seed-5-5",
+      "postId": "post-seed-5",
+      "userId": "u5",
+      "userName": "小透明",
+      "userAvatar": "🐚",
+      "content": "说出来就好多了，这里有人听你说",
+      "likes": 2,
+      "createdAt": "2026-07-12T00:35:08.170Z"
+    }
+  ]
+}

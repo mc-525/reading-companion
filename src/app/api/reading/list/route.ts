@@ -3,7 +3,7 @@ import { getReadingNotes, getReadingStats, isDatabaseAvailable } from "@/lib/db"
 import fs from "fs"
 import path from "path"
 
-const DATA_DIR = path.join(process.cwd(), "..", "personal-research-os", "data", "reading_notes")
+const DATA_DIR = path.join(process.cwd(), "data", "reading_notes")
 
 // JSON fallback (legacy)
 function getFromJSON() {

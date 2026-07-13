@@ -17,27 +17,71 @@
   --text-light: #8a8578;
   --text-white: #ffffff;
 
+  /* ──── Morandi 色系（12 色） ──── */
+
+  /* 1. Sage - 鼠尾草绿（成长档案） */
   --sage: #9aaba0;
   --sage-light: #d0ddd0;
   --sage-dark: #5a7a60;
 
-  --terracotta: #c08060;
-  --terracotta-light: #e0d0c0;
+  /* 2. Olive - 橄榄绿（考试中心） */
+  --olive: #a8a070;
+  --olive-light: #e0dcc8;
+  --olive-dark: #6a6838;
 
-  --sand: #d5c8b8;
-  --sand-light: #e8e0d4;
+  /* 3. Teal - 灰青（阅读中心） */
+  --teal: #7ea8a0;
+  --teal-light: #c8ddd8;
+  --teal-dark: #3a7a70;
 
-  --slate: #a0a8a8;
-  --slate-light: #d0d4d0;
+  /* 4. Cyan - 灰蓝绿（多维视图） */
+  --cyan: #88b0b8;
+  --cyan-light: #c8dce0;
+  --cyan-dark: #4a7880;
 
-  --rose: #c0a0a8;
-  --rose-light: #e0d0d4;
-
+  /* 5. Lavender - 薰衣草紫（视频中心） */
   --lavender: #b8a8c0;
   --lavender-light: #ddd4e0;
+  --lavender-dark: #7a6a90;
 
+  /* 6. Indigo - 灰靛蓝（思考中心） */
+  --indigo: #8a90b0;
+  --indigo-light: #d0d4e0;
+  --indigo-dark: #4a5078;
+
+  /* 7. Rose - 玫瑰粉（情绪中心） */
+  --rose: #c0a0a8;
+  --rose-light: #e0d0d4;
+  --rose-dark: #8a5a68;
+
+  /* 8. Amber - 琥珀黄（灵感火花） */
   --amber: #c8b890;
   --amber-light: #e8e0d0;
+  --amber-dark: #8a7840;
+
+  /* 9. Mauve - 紫藤灰（研究中心） */
+  --mauve: #a890a8;
+  --mauve-light: #dcd0dc;
+  --mauve-dark: #6a5070;
+
+  /* 10. Terracotta - 赭石（写作中心） */
+  --terracotta: #c08060;
+  --terracotta-light: #e0d0c0;
+  --terracotta-dark: #8a5038;
+
+  /* 11. Sienna - 赭褐（我的书架） */
+  --sienna: #b09078;
+  --sienna-light: #ddd0c4;
+  --sienna-dark: #7a5840;
+
+  /* 12. Slate - 石板灰（主题分类） */
+  --slate: #a0a8a8;
+  --slate-light: #d0d4d0;
+  --slate-dark: #5a6262;
+
+  /* ──── 通用辅助色 ──── */
+  --sand: #d5c8b8;
+  --sand-light: #e8e0d4;
 
   --radius-sm: 0.75rem;
   --radius-md: 1.25rem;
@@ -47,6 +91,77 @@
   --shadow-sm: 0 4px 16px rgba(0,0,0,0.03);
   --shadow-md: 0 8px 32px rgba(0,0,0,0.04);
   --shadow-lg: 0 12px 48px rgba(0,0,0,0.05);
+}
+
+/* ─── Dark Mode ──────────────────────────── */
+[data-theme="dark"] {
+  --bg-page: #0d0d12;
+  --bg-card: #1a1a24;
+  --bg-hover: #252530;
+  --bg-soft: #15151f;
+
+  --border: #2a2a3a;
+  --border-light: #252530;
+
+  --text: #e8e8f0;
+  --text-muted: #8a8a9a;
+  --text-light: #5a5a6a;
+  --text-white: #ffffff;
+
+  --sage: #6a8a7a;
+  --sage-light: #3a5a4a;
+  --sage-dark: #9abcac;
+
+  --olive: #7a7848;
+  --olive-light: #2a2820;
+  --olive-dark: #b0a860;
+
+  --teal: #4a8a80;
+  --teal-light: #1a3a35;
+  --teal-dark: #80bab0;
+
+  --cyan: #588890;
+  --cyan-light: #1a3038;
+  --cyan-dark: #90c0c8;
+
+  --lavender: #7a6a8a;
+  --lavender-light: #252030;
+  --lavender-dark: #a898b8;
+
+  --indigo: #5a6090;
+  --indigo-light: #1a2040;
+  --indigo-dark: #9098c0;
+
+  --rose: #8a6a70;
+  --rose-light: #2a2025;
+  --rose-dark: #b88898;
+
+  --amber: #8a7a5a;
+  --amber-light: #2a2515;
+  --amber-dark: #b8a868;
+
+  --mauve: #7a5878;
+  --mauve-light: #251828;
+  --mauve-dark: #b088a8;
+
+  --terracotta: #a06050;
+  --terracotta-light: #3a2520;
+  --terracotta-dark: #c89080;
+
+  --sienna: #8a6850;
+  --sienna-light: #2a2018;
+  --sienna-dark: #b89078;
+
+  --slate: #6a7070;
+  --slate-light: #252a2a;
+  --slate-dark: #909898;
+
+  --sand: #8a7a6a;
+  --sand-light: #2a2520;
+
+  --shadow-sm: 0 4px 16px rgba(0,0,0,0.3);
+  --shadow-md: 0 8px 32px rgba(0,0,0,0.4);
+  --shadow-lg: 0 12px 48px rgba(0,0,0,0.5);
 }
 
 /* ─── Base ────────────────────────────────── */
@@ -211,3 +326,163 @@ input:focus, textarea:focus {
 ::-webkit-scrollbar { width: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+/* ─── Wheat Field Animation (风吹麦浪) ───────── */
+@keyframes wheatSway {
+  0%, 100% { transform: rotate(-3deg) translateX(0); }
+  25% { transform: rotate(1deg) translateX(2px); }
+  50% { transform: rotate(3deg) translateX(-1px); }
+  75% { transform: rotate(-1deg) translateX(1px); }
+}
+
+@keyframes wheatSwayDelayed {
+  0%, 100% { transform: rotate(2deg) translateX(0); }
+  25% { transform: rotate(-2deg) translateX(-2px); }
+  50% { transform: rotate(-3deg) translateX(1px); }
+  75% { transform: rotate(2deg) translateX(-1px); }
+}
+
+@keyframes wheatWave {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 0.9; }
+}
+
+@keyframes floatingLeaf {
+  0% { opacity: 0; transform: translateY(0) translateX(0) rotate(0deg); }
+  20% { opacity: 0.8; }
+  100% { opacity: 0; transform: translateY(-100px) translateX(60px) rotate(180deg); }
+}
+
+@keyframes grassSway {
+  0%, 100% { transform: rotate(-2deg); }
+  50% { transform: rotate(2deg); }
+}
+
+.wheat-stalk {
+  transform-origin: bottom center;
+}
+
+.wheat-sway-1 {
+  animation: wheatSway 3s ease-in-out infinite;
+}
+
+.wheat-sway-2 {
+  animation: wheatSwayDelayed 3.5s ease-in-out infinite;
+  animation-delay: 0.5s;
+}
+
+.wheat-sway-3 {
+  animation: wheatSway 4s ease-in-out infinite;
+  animation-delay: 1s;
+}
+
+.wheat-sway-4 {
+  animation: wheatSwayDelayed 3.2s ease-in-out infinite;
+  animation-delay: 0.3s;
+}
+
+.wheat-sway-5 {
+  animation: wheatSway 3.8s ease-in-out infinite;
+  animation-delay: 0.8s;
+}
+
+.wheat-wave {
+  animation: wheatWave 4s ease-in-out infinite;
+}
+
+.leaf-float {
+  animation: floatingLeaf 6s ease-out infinite;
+}
+
+.grass-sway {
+  transform-origin: bottom center;
+  animation: grassSway 2s ease-in-out infinite;
+}
+
+/* ─── Pet animations ────────────────────────── */
+@keyframes petBounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+@keyframes petFloat {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-6px) rotate(2deg); }
+}
+
+@keyframes petSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes petHeartbeat {
+  0%, 100% { transform: scale(1); }
+  25%, 75% { transform: scale(1.1); }
+  50% { transform: scale(1); }
+}
+
+@keyframes petWave {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(20deg); }
+  75% { transform: rotate(-20deg); }
+}
+
+@keyframes sparkle {
+  0%, 100% { opacity: 0; transform: scale(0); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateX(-20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.9); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 20px rgba(154, 171, 160, 0.3); }
+  50% { box-shadow: 0 0 40px rgba(154, 171, 160, 0.6); }
+}
+
+@keyframes gradient-shift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@keyframes ripple {
+  0% { transform: scale(0.8); opacity: 1; }
+  100% { transform: scale(2); opacity: 0; }
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.6s ease-out forwards;
+}
+
+.animate-slide-in {
+  animation: slideIn 0.5s ease-out forwards;
+}
+
+.animate-scale-in {
+  animation: scaleIn 0.4s ease-out forwards;
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 2s ease-in-out infinite;
+}
+
+.animate-gradient-shift {
+  animation: gradient-shift 8s ease infinite;
+  background-size: 200% 200%;
+}
+
+.animate-ripple {
+  animation: ripple 1.5s ease-out infinite;
+}

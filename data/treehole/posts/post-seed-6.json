@@ -1,0 +1,35 @@
+{
+  "id": "post-seed-6",
+  "content": "刚看完一本书，哭得稀里哗啦的。书里的主人公和我好像，原来有人和我一样在孤独地坚持着。",
+  "emotion": "📚",
+  "emotionLabel": "感动",
+  "anonymous": false,
+  "userId": "u2",
+  "userName": "夜读人",
+  "userAvatar": "📖",
+  "likes": 56,
+  "commentCount": 2,
+  "createdAt": "2026-07-11T02:24:27.534Z",
+  "comments": [
+    {
+      "id": "c-post-seed-6-0",
+      "postId": "post-seed-6",
+      "userId": "u3",
+      "userName": "云上猫",
+      "userAvatar": "🐱",
+      "content": "我懂，那种感觉真的很难受",
+      "likes": 6,
+      "createdAt": "2026-07-11T19:41:28.341Z"
+    },
+    {
+      "id": "c-post-seed-6-1",
+      "postId": "post-seed-6",
+      "userId": "u5",
+      "userName": "小透明",
+      "userAvatar": "🐚",
+      "content": "抱抱你，我也有过类似的感受 🌧️",
+      "likes": 4,
+      "createdAt": "2026-07-11T16:30:17.604Z"
+    }
+  ]
+}
