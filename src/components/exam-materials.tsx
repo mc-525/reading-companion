@@ -11,6 +11,7 @@ import {
   Clock, ChevronDown, ChevronRight, Palette, Pencil,
   Highlighter, Search, Folder, Tag, Sparkles, Loader2,
   ArrowLeft, Save, MessageSquare, Send, Bot, User,
+  BookType, FileImage, Type,
 } from "lucide-react"
 import {
   genId,
@@ -22,6 +23,9 @@ import {
   type ExamChapter,
 } from "@/lib/exam-store"
 import { extractFileContent, type ExtractProgress } from "@/lib/file-extract"
+
+// 内存中缓存原始 File 对象，用于 PDF 原版展示（不持久化到 localStorage）
+const fileCache = new Map<string, File>()
 
 const HIGHLIGHT_COLORS = [
   { name: "黄色", value: "#FFEB3B", bg: "bg-yellow-200" },
@@ -91,8 +95,35 @@ export function MaterialsTab({
         createdAt: new Date().toISOString(),
       }
 
-      // AI 自动分类
-      if (result.hasText && project.subjects.length > 0) {
+      // 缓存原始文件，用于 PDF 原版展示
+      fileCache.set(newMaterial.id, file)
+
+      // 自动分类到知识树
+      let subjectsForClassify = project.subjects
+
+      // 知识树为空时，自动创建一个默认科目
+      if (subjectsForClassify.length === 0) {
+        const defaultSubject: ExamSubject = {
+          id: genId("subj"),
+          name: "学习资料",
+          chapters: [{
+            id: genId("chap"),
+            name: "通用资料",
+            points: [],
+          }],
+        }
+        subjectsForClassify = [defaultSubject]
+        newMaterial.subjectId = defaultSubject.id
+        newMaterial.chapterId = defaultSubject.chapters[0].id
+        newMaterial.autoClassified = true
+        newMaterial.classificationConfidence = 0.5
+        // 更新 project 的 subjects（和 materials 一起 update）
+        update({
+          subjects: subjectsForClassify,
+          materials: [newMaterial, ...(project.materials || [])],
+        })
+      } else if (result.hasText) {
+        // 有知识树且有文本，调用 AI 分类
         try {
           const classifyRes = await fetch("/api/exam", {
             method: "POST",
@@ -102,7 +133,7 @@ export function MaterialsTab({
               data: {
                 fileName: file.name,
                 text: result.text.substring(0, 2000),
-                subjects: project.subjects.map(s => ({
+                subjects: subjectsForClassify.map(s => ({
                   id: s.id,
                   name: s.name,
                   chapters: s.chapters.map(c => ({ id: c.id, name: c.name })),
@@ -118,9 +149,11 @@ export function MaterialsTab({
             newMaterial.classificationConfidence = classifyData.data.confidence
           }
         } catch { /* 分类失败不影响上传 */ }
+        update({ materials: [newMaterial, ...(project.materials || [])] })
+      } else {
+        // 有知识树但无文本，直接添加
+        update({ materials: [newMaterial, ...(project.materials || [])] })
       }
-
-      update({ materials: [newMaterial, ...(project.materials || [])] })
     } catch (err) {
       setUploadError("文件处理失败：" + (err instanceof Error ? err.message : "未知错误"))
     } finally {
@@ -132,6 +165,7 @@ export function MaterialsTab({
 
   const handleDelete = (id: string) => {
     if (!confirm("确定要删除这份资料吗？此操作不可撤销。")) return
+    fileCache.delete(id)
     update({ materials: (project.materials || []).filter(m => m.id !== id) })
   }
 
@@ -395,6 +429,10 @@ function MaterialReader({
   const [editChapterId, setEditChapterId] = useState(material.chapterId || "")
   const textRef = useRef<HTMLDivElement>(null)
 
+  // 阅读模式：book=书籍式排版，original=PDF原版展示
+  const isPdf = material.fileType === "pdf"
+  const [readMode, setReadMode] = useState<"book" | "original">(isPdf ? "book" : "book")
+
   // AI 问答状态
   const [showAiChat, setShowAiChat] = useState(false)
   const [aiMessages, setAiMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([])
@@ -515,6 +553,15 @@ function MaterialReader({
 
   const displayText = material.extractedText || "（该资料暂无可提取的文本内容）"
 
+  /** 将纯文本按空行分段，返回段落数组（用于书籍式排版） */
+  const paragraphs = displayText.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean)
+
+  /** 判断段落是否是标题（短文本、以第X章/节开头等） */
+  const isHeading = (text: string): boolean => {
+    if (text.length > 50) return false
+    return /^(第[一二三四五六七八九十百千\d]+[章节课单元部分])|^[一二三四五六七八九十]+[、.．]|^\d+[\.．]\s|^#{1,6}\s/.test(text)
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-[var(--bg-page)]">
       {/* 顶部工具栏 */}
@@ -572,6 +619,32 @@ function MaterialReader({
           )}
         </div>
 
+        {/* 阅读模式切换（仅 PDF 显示） */}
+        {isPdf && (
+          <div className="flex items-center gap-1 p-1 rounded-lg" style={{ background: "var(--bg-soft)" }}>
+            <button
+              onClick={() => setReadMode("book")}
+              className="flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium transition-all"
+              style={readMode === "book"
+                ? { background: "var(--bg-card)", color: "var(--olive-dark)", boxShadow: "var(--shadow-sm)" }
+                : { color: "var(--text-muted)" }}
+              title="书籍式排版"
+            >
+              <BookType className="h-3.5 w-3.5" /> 书籍
+            </button>
+            <button
+              onClick={() => setReadMode("original")}
+              className="flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium transition-all"
+              style={readMode === "original"
+                ? { background: "var(--bg-card)", color: "var(--olive-dark)", boxShadow: "var(--shadow-sm)" }
+                : { color: "var(--text-muted)" }}
+              title="保持 PDF 原始排版"
+            >
+              <FileImage className="h-3.5 w-3.5" /> 原版
+            </button>
+          </div>
+        )}
+
         <Button
           variant="outline"
           size="sm"
@@ -592,15 +665,62 @@ function MaterialReader({
 
       <div className="flex-1 flex overflow-hidden">
         {/* 阅读区域 */}
-        <div className="flex-1 overflow-y-auto p-8">
-          <div
-            ref={textRef}
-            className="max-w-3xl mx-auto text-sm leading-relaxed select-text cursor-text whitespace-pre-wrap"
-            style={{ color: "var(--text)" }}
-            onMouseUp={handleTextSelection}
-          >
-            {displayText}
-          </div>
+        <div className="flex-1 overflow-y-auto" style={readMode === "original" ? { background: "#525659" } : {}}>
+          {readMode === "original" && isPdf ? (
+            // PDF 原版展示模式
+            <PdfOriginalView materialId={material.id} fileName={material.fileName} />
+          ) : (
+            // 书籍式排版模式
+            <div className="p-8" ref={textRef} onMouseUp={handleTextSelection}>
+              <article
+                className="max-w-3xl mx-auto select-text cursor-text"
+                style={{ color: "var(--text)" }}
+              >
+                {paragraphs.length > 0 ? paragraphs.map((para, i) => {
+                  const heading = isHeading(para)
+                  if (heading) {
+                    return (
+                      <h2
+                        key={i}
+                        className="font-semibold mt-8 mb-4 first:mt-0"
+                        style={{
+                          fontSize: "1.25rem",
+                          color: "var(--text)",
+                          lineHeight: 1.4,
+                        }}
+                      >
+                        {para}
+                      </h2>
+                    )
+                  }
+                  return (
+                    <p
+                      key={i}
+                      className="mb-4"
+                      style={{
+                        fontFamily: "'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'SimSun', Georgia, serif",
+                        fontSize: "1.0625rem",
+                        lineHeight: 1.9,
+                        textIndent: "2em",
+                        color: "var(--text)",
+                      }}
+                    >
+                      {para}
+                    </p>
+                  )
+                }) : (
+                  <p style={{
+                    fontFamily: "'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'SimSun', Georgia, serif",
+                    fontSize: "1.0625rem",
+                    lineHeight: 1.9,
+                    color: "var(--text-muted)",
+                  }}>
+                    {displayText}
+                  </p>
+                )}
+              </article>
+            </div>
+          )}
         </div>
 
         {/* AI 问答面板 */}
@@ -863,6 +983,114 @@ function MaterialReader({
               </Button>
             </div>
           </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ─── PDF 原版展示组件 ─────────────────────
+
+function PdfOriginalView({ materialId, fileName }: { materialId: string; fileName: string }) {
+  const [pageImages, setPageImages] = useState<string[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
+  const [loadedCount, setLoadedCount] = useState(0)
+  const [totalPages, setTotalPages] = useState(0)
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function renderPdf() {
+      const file = fileCache.get(materialId)
+      if (!file) {
+        setError("原始文件不可用（刷新页面后会丢失，请重新上传）")
+        setLoading(false)
+        return
+      }
+
+      try {
+        setLoading(true)
+        const pdfjs: any = await import("pdfjs-dist")
+        pdfjs.GlobalWorkerOptions.workerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`
+
+        const arrayBuffer = await file.arrayBuffer()
+        const pdf = await pdfjs.getDocument({ data: arrayBuffer }).promise
+        const numPages = pdf.numPages
+        setTotalPages(numPages)
+
+        const images: string[] = []
+        for (let i = 1; i <= numPages; i++) {
+          if (cancelled) return
+
+          const page = await pdf.getPage(i)
+          const viewport = page.getViewport({ scale: 1.5 })
+
+          const canvas = document.createElement("canvas")
+          const context = canvas.getContext("2d")!
+          canvas.width = viewport.width
+          canvas.height = viewport.height
+
+          await page.render({ canvasContext: context, viewport }).promise
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.85)
+          images.push(dataUrl)
+          setLoadedCount(i)
+          setPageImages([...images])
+
+          // 释放 canvas 内存
+          canvas.width = 0
+          canvas.height = 0
+        }
+
+        if (!cancelled) setLoading(false)
+      } catch (err) {
+        if (!cancelled) {
+          setError("PDF 渲染失败：" + (err instanceof Error ? err.message : "未知错误"))
+          setLoading(false)
+        }
+      }
+    }
+
+    renderPdf()
+    return () => { cancelled = true }
+  }, [materialId])
+
+  if (error) {
+    return (
+      <div className="flex items-center justify-center h-full p-8">
+        <div className="text-center max-w-md">
+          <FileImage className="h-10 w-10 mx-auto mb-3" style={{ color: "#aaa" }} />
+          <p className="text-sm mb-2" style={{ color: "#ddd" }}>{error}</p>
+          <p className="text-xs" style={{ color: "#999" }}>
+            提示：原版模式需要原始文件，刷新页面后文件会丢失。
+            <br />你可以切换到「书籍」模式继续阅读。
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col items-center py-6 px-4">
+      {loading && (
+        <div className="sticky top-0 z-10 mb-4 px-4 py-2 rounded-lg" style={{ background: "rgba(0,0,0,0.7)", color: "#fff" }}>
+          <Loader2 className="h-4 w-4 animate-spin inline mr-2" />
+          正在渲染 PDF... {loadedCount}/{totalPages} 页
+        </div>
+      )}
+      {pageImages.map((img, i) => (
+        <img
+          key={i}
+          src={img}
+          alt={`第 ${i + 1} 页`}
+          className="mb-4 shadow-lg max-w-full"
+          style={{ background: "#fff" }}
+          loading="lazy"
+        />
+      ))}
+      {loading && pageImages.length === 0 && (
+        <div className="flex items-center justify-center h-96">
+          <Loader2 className="h-8 w-8 animate-spin" style={{ color: "#aaa" }} />
         </div>
       )}
     </div>

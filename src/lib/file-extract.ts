@@ -123,14 +123,11 @@ async function extractPdf(
   const pageCount = pdf.numPages
   let text = ""
 
-  // 先尝试直接提取文本
+  // 先尝试直接提取文本（保留换行和空格）
   for (let i = 1; i <= pageCount; i++) {
     const page = await pdf.getPage(i)
     const content = await page.getTextContent()
-    const pageText = content.items
-      .map((item: any) => item.str)
-      .join("")
-      .trim()
+    const pageText = buildPageText(content.items)
     text += pageText + "\n\n"
 
     if (onProgress && i % 5 === 0) {
@@ -181,6 +178,74 @@ async function extractPdf(
     fileType: "pdf",
     pageCount,
   }
+}
+
+/**
+ * 根据 PDF 文本项的位置信息重建文本结构
+ * 保留换行、段落、合理的空格
+ */
+function buildPageText(items: any[]): string {
+  if (!items || items.length === 0) return ""
+
+  const lines: { y: number; text: string }[] = []
+  let currentLine: { y: number; text: string } | null = null
+  const LINE_THRESHOLD = 3 // 同一行的Y坐标容差（PDF单位）
+
+  for (const item of items) {
+    if (!item.str) continue
+
+    // transform 是 6 元素矩阵 [a, b, c, d, e, f]，e/f 是 x/y 位置
+    const y = item.transform ? item.transform[5] : 0
+    const x = item.transform ? item.transform[4] : 0
+
+    if (currentLine === null) {
+      currentLine = { y, text: item.str }
+    } else if (Math.abs(currentLine.y - y) <= LINE_THRESHOLD) {
+      // 同一行：根据 x 间距决定是否加空格
+      const lastItem = items[items.indexOf(item) - 1]
+      if (lastItem && lastItem.transform) {
+        const lastX = lastItem.transform[4] + (lastItem.width || 0)
+        const gap = x - lastX
+        // 间距大于2个字符宽度则加空格
+        if (gap > 2 && !currentLine.text.endsWith(" ") && !item.str.startsWith(" ")) {
+          currentLine.text += " "
+        }
+      }
+      currentLine.text += item.str
+    } else {
+      // 新的一行
+      lines.push(currentLine)
+      currentLine = { y, text: item.str }
+    }
+
+    // pdfjs 的 hasEOL 标记
+    if (item.hasEOL && currentLine) {
+      lines.push(currentLine)
+      currentLine = null
+    }
+  }
+  if (currentLine) lines.push(currentLine)
+
+  // 按Y坐标从上到下排序（PDF坐标系Y轴向上）
+  lines.sort((a, b) => b.y - a.y)
+
+  // 合并连续空行，识别段落
+  const result: string[] = []
+  let prevWasEmpty = false
+  for (const line of lines) {
+    const trimmed = line.text.trim()
+    if (trimmed === "") {
+      if (!prevWasEmpty && result.length > 0) {
+        result.push("") // 段落分隔
+      }
+      prevWasEmpty = true
+    } else {
+      result.push(trimmed)
+      prevWasEmpty = false
+    }
+  }
+
+  return result.join("\n").trim()
 }
 
 // ─── Word（.docx）处理 ─────────────────────────

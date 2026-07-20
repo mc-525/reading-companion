@@ -463,19 +463,24 @@ async function classifyMaterial(data: {
   }
 
   const subjectList = subjects.map(s =>
-    `${s.name}（ID: ${s.id}）${s.chapters.length > 0 ? "，章节：" + s.chapters.map(c => c.name).join("、") : ""}`
+    `科目：${s.name}（subjectId: "${s.id}"）` +
+    (s.chapters.length > 0
+      ? "\n  章节：" + s.chapters.map(c => `${c.name}（chapterId: "${c.id}"）`).join("、")
+      : "")
   ).join("\n")
 
   const systemPrompt = `你是一个资料分类助手。根据文件名和内容，判断这份资料属于哪个科目和章节。
+从给定的科目和章节列表中选择最匹配的，返回它们的 ID。
+
 返回 JSON 格式：
-{"subjectId": "科目ID", "chapterId": "章节ID或null", "confidence": 0.0-1.0, "reason": "分类理由"}
-不要加 markdown 代码块标记。`
+{"subjectId": "从列表中选择的科目ID", "chapterId": "从列表中选择的章节ID，若没有合适章节则为null", "confidence": 0.0-1.0, "reason": "分类理由"}
+不要加 markdown 代码块标记。subjectId 和 chapterId 必须是列表中真实存在的 ID。`
 
   const userPrompt = `文件名：${fileName}
 资料内容（前2000字）：
 ${(text || "").substring(0, 2000)}
 
-可选科目列表：
+可选科目和章节列表：
 ${subjectList}`
 
   try {
