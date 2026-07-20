@@ -82,6 +82,8 @@ export interface Highlight {
   color: string
   note?: string
   createdAt: string
+  pageIndex?: number
+  rect?: { left: number; top: number; width: number; height: number }
 }
 
 export interface StudyNote {

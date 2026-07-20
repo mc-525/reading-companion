@@ -20,6 +20,8 @@ export async function POST(request: NextRequest) {
       return await classifyMaterial(data)
     } else if (action === "ask") {
       return await askAboutMaterial(data)
+    } else if (action === "generate_knowledge_tree") {
+      return await generateKnowledgeTree(data)
     }
 
     return NextResponse.json({ error: "未知操作" }, { status: 400 })
@@ -579,5 +581,82 @@ ${question}`
   } catch (err) {
     if (err instanceof GatewayOfflineError) throw err
     return NextResponse.json({ error: "AI 回答失败" }, { status: 500 })
+  }
+}
+
+// ─── 从资料内容生成知识树 ──────────────────────
+
+async function generateKnowledgeTree(data: {
+  fileName: string
+  text: string
+  existingSubjects?: { id: string; name: string }[]
+}) {
+  const { fileName, text, existingSubjects = [] } = data
+
+  if (!text?.trim()) {
+    return NextResponse.json({ error: "资料无文本内容" }, { status: 400 })
+  }
+
+  const excerpt = text.substring(0, 8000)
+  const existingStr = existingSubjects.length > 0
+    ? `已有科目：${existingSubjects.map(s => s.name).join("、")}\n如果资料内容与已有科目相关，可以归入现有科目，也可以新建科目。`
+    : "当前没有任何科目，请根据资料内容创建合适的科目。"
+
+  const systemPrompt = `你是一个学习资料分析专家。请仔细阅读一份学习资料的内容，为它构建一个完整的知识树。
+
+知识树结构：科目 → 章节 → 知识点
+
+要求：
+1. 科目：1个主要科目（如果资料涵盖多门科目，最多3个）
+2. 章节：每个科目下3-8个章节，按逻辑顺序排列
+3. 知识点：每个章节下3-6个核心知识点，每个知识点包含标题和简短内容说明（1-2句话）
+4. 章节和知识点名称要准确反映资料内容，不要编造
+5. 知识点内容要基于资料原文，用简洁的语言概括
+
+返回 JSON 格式：
+{
+  "subjects": [
+    {
+      "name": "科目名称",
+      "chapters": [
+        {
+          "name": "章节名称",
+          "points": [
+            { "title": "知识点标题", "content": "知识点内容简要说明" }
+          ]
+        }
+      ]
+    }
+  ]
+}
+不要加 markdown 代码块标记，只返回纯 JSON。`
+
+  const userPrompt = `资料文件名：${fileName}
+
+${existingStr}
+
+资料内容（前8000字）：
+${excerpt}`
+
+  try {
+    const result = await callAgent({
+      systemPrompt: enhancePrompt(systemPrompt),
+      userInput: userPrompt,
+      temperature: 0.3,
+      maxTokens: 8192,
+    })
+
+    let parsed: any
+    const match = result.match(/\{[\s\S]*\}/)
+    if (match) {
+      parsed = JSON.parse(match[0])
+    } else {
+      throw new Error("AI 返回格式不正确")
+    }
+
+    return NextResponse.json({ success: true, data: parsed })
+  } catch (err) {
+    if (err instanceof GatewayOfflineError) throw err
+    return NextResponse.json({ error: "知识树生成失败" }, { status: 500 })
   }
 }

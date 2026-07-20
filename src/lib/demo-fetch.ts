@@ -1173,6 +1173,119 @@ export function initDemoFetch() {
           })
         }
 
+        if (action === "generate_knowledge_tree") {
+          const { fileName, text } = body.data || {}
+          const lowerName = (fileName || "").toLowerCase()
+          const lowerText = (text || "").toLowerCase()
+
+          // 根据内容特征生成不同的知识树
+          let subjects: any[] = []
+
+          if (lowerName.includes("学习") || lowerName.includes("method") || lowerText.includes("学习方法") || lowerText.includes("艾宾浩斯")) {
+            subjects = [
+              {
+                name: "学习方法论",
+                chapters: [
+                  {
+                    name: "第一章 主动学习",
+                    points: [
+                      { title: "主动学习 vs 被动学习", content: "主动学习是指学习者主动参与学习过程，包括提问、做笔记、讨论和实践，记忆留存率远高于被动听讲。" },
+                      { title: "费曼学习法", content: "通过用简单的语言向他人解释概念来检验自己的理解，发现知识漏洞并巩固学习。" },
+                      { title: "提问式学习", content: "在学习前先提出自己想知道的问题，带着问题去阅读，提高注意力和理解深度。" },
+                    ],
+                  },
+                  {
+                    name: "第二章 记忆规律",
+                    points: [
+                      { title: "艾宾浩斯遗忘曲线", content: "人类记忆随时间衰减的规律，学习后遗忘先快后慢，需在关键节点复习。" },
+                      { title: "间隔重复法", content: "在即将遗忘时进行复习，逐步延长复习间隔（1天→3天→7天→15天→30天），将短期记忆转化为长期记忆。" },
+                      { title: "记忆宫殿法", content: "利用空间记忆能力，将需要记忆的内容与熟悉的场景位置关联，大幅提升记忆容量和速度。" },
+                    ],
+                  },
+                  {
+                    name: "第三章 时间管理",
+                    points: [
+                      { title: "番茄工作法", content: "25分钟专注工作+5分钟休息，每4个周期休息15-30分钟，维持高效学习状态。" },
+                      { title: "帕金森定律", content: "工作会自动膨胀到占满所有可用时间，设定更短的截止日期能提高效率。" },
+                      { title: "四象限法则", content: "按重要和紧急程度划分任务，优先处理重要但不紧急的事，避免总是忙于救火。" },
+                    ],
+                  },
+                  {
+                    name: "第四章 知识体系",
+                    points: [
+                      { title: "思维导图", content: "以中心主题向外发散分支的可视化工具，帮助梳理知识框架和概念关系。" },
+                      { title: "归纳总结法", content: "定期对所学知识进行整理归类，找出规律和联系，形成系统的知识结构。" },
+                      { title: "知识迁移", content: "将一个领域学到的方法和原理应用到其他领域，加深理解并拓展应用范围。" },
+                    ],
+                  },
+                ],
+              },
+            ]
+          } else if (lowerName.includes("心理") || lowerText.includes("心理") || lowerText.includes("情绪")) {
+            subjects = [
+              {
+                name: "心理学基础",
+                chapters: [
+                  {
+                    name: "第一章 认知心理学",
+                    points: [
+                      { title: "认知偏差", content: "人们在思考和决策时系统性偏离理性的倾向，包括确认偏误、锚定效应等。" },
+                      { title: "记忆机制", content: "感觉记忆、短时记忆和长时记忆的三级加工模型，以及影响记忆的各种因素。" },
+                      { title: "问题解决", content: "从问题表征到策略选择的思维过程，算法式和启发式两种主要策略。" },
+                    ],
+                  },
+                  {
+                    name: "第二章 情绪调节",
+                    points: [
+                      { title: "情绪ABC理论", content: "激发事件A只是引发情绪和行为后果C的间接原因，直接原因是个体对A的认知和评价B。" },
+                      { title: "正念冥想", content: "通过有目的地将注意力集中于当下，不加评判地观察，达到情绪调节和内心平静。" },
+                      { title: "情绪重评", content: "改变对情绪事件的认知解释，从而改变情绪体验，是有效的情绪调节策略。" },
+                    ],
+                  },
+                ],
+              },
+            ]
+          } else {
+            // 通用知识树模板
+            subjects = [
+              {
+                name: "资料内容学习",
+                chapters: [
+                  {
+                    name: "第一章 基础概念",
+                    points: [
+                      { title: "核心概念定义", content: "资料中涉及的主要概念和术语的定义，是理解后续内容的基础。" },
+                      { title: "基本原理", content: "支撑整个知识体系的基本原理和理论框架。" },
+                      { title: "发展历史", content: "该领域的发展历程和重要里程碑事件。" },
+                    ],
+                  },
+                  {
+                    name: "第二章 核心内容",
+                    points: [
+                      { title: "主要理论", content: "资料中详细阐述的主要理论和观点。" },
+                      { title: "关键方法", content: "解决问题和进行分析的主要方法和步骤。" },
+                      { title: "典型案例", content: "帮助理解理论的实际应用案例和分析。" },
+                    ],
+                  },
+                  {
+                    name: "第三章 实践应用",
+                    points: [
+                      { title: "应用场景", content: "理论和方法适用的具体场景和条件。" },
+                      { title: "注意事项", content: "实践中需要注意的问题和常见误区。" },
+                      { title: "效果评估", content: "如何衡量应用效果和进行持续改进。" },
+                    ],
+                  },
+                ],
+              },
+            ]
+          }
+
+          return jsonResponse({
+            success: true,
+            data: { subjects },
+          })
+        }
+
         if (action === "ask") {
           const { question, materialName, materialText } = body.data || {}
           const q = (question || "").toLowerCase()

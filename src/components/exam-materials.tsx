@@ -98,11 +98,65 @@ export function MaterialsTab({
       // 缓存原始文件，用于 PDF 原版展示
       fileCache.set(newMaterial.id, file)
 
-      // 自动分类到知识树
-      let subjectsForClassify = project.subjects
+      // 从资料内容 AI 自动生成知识树
+      if (result.hasText && result.text.length > 200) {
+        try {
+          setExtractProgress({ stage: "extracting", message: "AI 正在分析资料并生成知识树...", percent: 80 })
 
-      // 知识树为空时，自动创建一个默认科目
-      if (subjectsForClassify.length === 0) {
+          const res = await fetch("/api/exam", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "generate_knowledge_tree",
+              data: {
+                fileName: file.name,
+                text: result.text.substring(0, 8000),
+                existingSubjects: project.subjects.map(s => ({ id: s.id, name: s.name })),
+              },
+            }),
+          })
+          const d = await res.json()
+
+          if (d.success && d.data?.subjects?.length > 0) {
+            // 将 AI 生成的科目和章节加入知识树
+            const newSubjects: ExamSubject[] = d.data.subjects.map((s: any) => ({
+              id: genId("subj"),
+              name: s.name,
+              chapters: (s.chapters || []).map((c: any) => ({
+                id: genId("chap"),
+                name: c.name,
+                points: (c.points || []).map((p: any) => ({
+                  id: genId("point"),
+                  title: p.title,
+                  content: p.content || "",
+                  mastery: "unlearned",
+                  createdAt: new Date().toISOString(),
+                })),
+                source: "ai",
+              })),
+            }))
+
+            // 关联资料归到第一个科目的第一章
+            newMaterial.subjectId = newSubjects[0].id
+            newMaterial.chapterId = newSubjects[0].chapters[0]?.id
+            newMaterial.autoClassified = true
+            newMaterial.classificationConfidence = 0.85
+
+            // 合并新老科目
+            const mergedSubjects = [...project.subjects, ...newSubjects]
+            update({
+              subjects: mergedSubjects,
+              materials: [newMaterial, ...(project.materials || [])],
+            })
+            return // 已更新，直接返回
+          }
+        } catch {
+          // 生成失败，降级到普通添加
+        }
+      }
+
+      // 降级：知识树为空时创建默认科目
+      if (project.subjects.length === 0) {
         const defaultSubject: ExamSubject = {
           id: genId("subj"),
           name: "学习资料",
@@ -112,46 +166,15 @@ export function MaterialsTab({
             points: [],
           }],
         }
-        subjectsForClassify = [defaultSubject]
         newMaterial.subjectId = defaultSubject.id
         newMaterial.chapterId = defaultSubject.chapters[0].id
         newMaterial.autoClassified = true
         newMaterial.classificationConfidence = 0.5
-        // 更新 project 的 subjects（和 materials 一起 update）
         update({
-          subjects: subjectsForClassify,
+          subjects: [defaultSubject],
           materials: [newMaterial, ...(project.materials || [])],
         })
-      } else if (result.hasText) {
-        // 有知识树且有文本，调用 AI 分类
-        try {
-          const classifyRes = await fetch("/api/exam", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              action: "classify_material",
-              data: {
-                fileName: file.name,
-                text: result.text.substring(0, 2000),
-                subjects: subjectsForClassify.map(s => ({
-                  id: s.id,
-                  name: s.name,
-                  chapters: s.chapters.map(c => ({ id: c.id, name: c.name })),
-                })),
-              },
-            }),
-          })
-          const classifyData = await classifyRes.json()
-          if (classifyData.success && classifyData.data) {
-            newMaterial.subjectId = classifyData.data.subjectId
-            newMaterial.chapterId = classifyData.data.chapterId
-            newMaterial.autoClassified = true
-            newMaterial.classificationConfidence = classifyData.data.confidence
-          }
-        } catch { /* 分类失败不影响上传 */ }
-        update({ materials: [newMaterial, ...(project.materials || [])] })
       } else {
-        // 有知识树但无文本，直接添加
         update({ materials: [newMaterial, ...(project.materials || [])] })
       }
     } catch (err) {
@@ -247,7 +270,7 @@ export function MaterialsTab({
             )}
             {uploadError && <p className="text-xs" style={{ color: "var(--terracotta)" }}>{uploadError}</p>}
             <p className="text-xs" style={{ color: "var(--text-light)" }}>
-              💡 上传后 AI 会自动分类到知识树，阅读时可随时问 AI 问题
+              💡 上传后 AI 自动从资料内容生成知识树（科目-章节-知识点），阅读时可随时问 AI
             </p>
           </CardContent>
         </Card>
@@ -469,6 +492,25 @@ function MaterialReader({
     selection.removeAllRanges()
   }, [material, selectedColor, onUpdate])
 
+  // PDF 原版模式下添加高亮（带位置信息）
+  const addPdfHighlight = (text: string, color: string, pageIndex?: number, rect?: { left: number; top: number; width: number; height: number }) => {
+    if (!text.trim()) return
+    const newHighlight: Highlight = {
+      id: genId("hl"),
+      start: 0,
+      end: 0,
+      text,
+      color,
+      createdAt: new Date().toISOString(),
+      pageIndex,
+      rect,
+    }
+    onUpdate({
+      ...material,
+      highlights: [...material.highlights, newHighlight],
+    })
+  }
+
   const deleteHighlight = (id: string) => {
     onUpdate({
       ...material,
@@ -668,7 +710,13 @@ function MaterialReader({
         <div className="flex-1 overflow-y-auto" style={readMode === "original" ? { background: "#525659" } : {}}>
           {readMode === "original" && isPdf ? (
             // PDF 原版展示模式
-            <PdfOriginalView materialId={material.id} fileName={material.fileName} />
+            <PdfOriginalView
+              materialId={material.id}
+              fileName={material.fileName}
+              highlights={material.highlights}
+              onAddHighlight={addPdfHighlight}
+              selectedColor={selectedColor}
+            />
           ) : (
             // 书籍式排版模式
             <div className="p-8" ref={textRef} onMouseUp={handleTextSelection}>
@@ -991,12 +1039,20 @@ function MaterialReader({
 
 // ─── PDF 原版展示组件 ─────────────────────
 
-function PdfOriginalView({ materialId, fileName }: { materialId: string; fileName: string }) {
-  const [pageImages, setPageImages] = useState<string[]>([])
+function PdfOriginalView({ materialId, fileName, highlights, onAddHighlight, selectedColor }: {
+  materialId: string
+  fileName: string
+  highlights: Highlight[]
+  onAddHighlight: (text: string, color: string, pageIndex?: number, rect?: { left: number; top: number; width: number; height: number }) => void
+  selectedColor: string
+}) {
+  const [pages, setPages] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [loadedCount, setLoadedCount] = useState(0)
   const [totalPages, setTotalPages] = useState(0)
+  const [scale, setScale] = useState(1.5)
+  const containerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -1019,25 +1075,35 @@ function PdfOriginalView({ materialId, fileName }: { materialId: string; fileNam
         const numPages = pdf.numPages
         setTotalPages(numPages)
 
-        const images: string[] = []
+        const renderedPages: any[] = []
         for (let i = 1; i <= numPages; i++) {
           if (cancelled) return
 
           const page = await pdf.getPage(i)
-          const viewport = page.getViewport({ scale: 1.5 })
+          const viewport = page.getViewport({ scale })
 
+          // 准备 canvas 和文本内容
           const canvas = document.createElement("canvas")
           const context = canvas.getContext("2d")!
           canvas.width = viewport.width
           canvas.height = viewport.height
 
           await page.render({ canvasContext: context, viewport }).promise
-          const dataUrl = canvas.toDataURL("image/jpeg", 0.85)
-          images.push(dataUrl)
-          setLoadedCount(i)
-          setPageImages([...images])
+          const dataUrl = canvas.toDataURL("image/png")
 
-          // 释放 canvas 内存
+          // 获取文本内容（用于文本选择层）
+          const textContent = await page.getTextContent()
+
+          renderedPages.push({
+            pageNum: i,
+            dataUrl,
+            width: viewport.width,
+            height: viewport.height,
+            textContent,
+          })
+          setLoadedCount(i)
+          setPages([...renderedPages])
+
           canvas.width = 0
           canvas.height = 0
         }
@@ -1053,7 +1119,34 @@ function PdfOriginalView({ materialId, fileName }: { materialId: string; fileNam
 
     renderPdf()
     return () => { cancelled = true }
-  }, [materialId])
+  }, [materialId, scale])
+
+  // 处理文本选择
+  const handleTextSelection = (pageIndex: number) => {
+    const selection = window.getSelection()
+    if (!selection || selection.isCollapsed) return
+
+    const selectedText = selection.toString().trim()
+    if (!selectedText) return
+
+    // 获取选区的位置
+    const range = selection.getRangeAt(0)
+    const rect = range.getBoundingClientRect()
+    const containerRect = containerRef.current?.getBoundingClientRect()
+
+    if (containerRect) {
+      onAddHighlight(selectedText, selectedColor, pageIndex, {
+        left: rect.left - containerRect.left,
+        top: rect.top - containerRect.top,
+        width: rect.width,
+        height: rect.height,
+      })
+    } else {
+      onAddHighlight(selectedText, selectedColor, pageIndex)
+    }
+
+    selection.removeAllRanges()
+  }
 
   if (error) {
     return (
@@ -1071,28 +1164,159 @@ function PdfOriginalView({ materialId, fileName }: { materialId: string; fileNam
   }
 
   return (
-    <div className="flex flex-col items-center py-6 px-4">
-      {loading && (
-        <div className="sticky top-0 z-10 mb-4 px-4 py-2 rounded-lg" style={{ background: "rgba(0,0,0,0.7)", color: "#fff" }}>
-          <Loader2 className="h-4 w-4 animate-spin inline mr-2" />
-          正在渲染 PDF... {loadedCount}/{totalPages} 页
-        </div>
-      )}
-      {pageImages.map((img, i) => (
-        <img
-          key={i}
-          src={img}
-          alt={`第 ${i + 1} 页`}
-          className="mb-4 shadow-lg max-w-full"
-          style={{ background: "#fff" }}
-          loading="lazy"
+    <div className="flex flex-col items-center py-6 px-4" ref={containerRef}>
+      {/* 工具栏 */}
+      <div className="sticky top-0 z-20 mb-4 flex items-center gap-3 px-4 py-2 rounded-lg" style={{ background: "rgba(0,0,0,0.7)", color: "#fff" }}>
+        {loading ? (
+          <span className="text-sm flex items-center gap-2">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            正在渲染 PDF... {loadedCount}/{totalPages} 页
+          </span>
+        ) : (
+          <span className="text-sm">{totalPages} 页</span>
+        )}
+        <div className="h-4 w-px" style={{ background: "rgba(255,255,255,0.2)" }} />
+        <button
+          onClick={() => setScale(s => Math.max(0.75, s - 0.25))}
+          className="text-sm px-2 py-0.5 rounded hover:bg-white/10 transition-colors"
+        >A-</button>
+        <span className="text-xs">{Math.round(scale * 100)}%</span>
+        <button
+          onClick={() => setScale(s => Math.min(3, s + 0.25))}
+          className="text-sm px-2 py-0.5 rounded hover:bg-white/10 transition-colors"
+        >A+</button>
+      </div>
+
+      {/* PDF 页面 */}
+      {pages.map((page, pageIdx) => (
+        <PdfPageCanvas
+          key={`${pageIdx}-${scale}`}
+          page={page}
+          pageIndex={pageIdx}
+          onSelect={() => handleTextSelection(pageIdx)}
+          highlights={highlights.filter(h => h.pageIndex === pageIdx)}
         />
       ))}
-      {loading && pageImages.length === 0 && (
+
+      {loading && pages.length === 0 && (
         <div className="flex items-center justify-center h-96">
           <Loader2 className="h-8 w-8 animate-spin" style={{ color: "#aaa" }} />
         </div>
       )}
+    </div>
+  )
+}
+
+// ─── 单页 PDF 渲染组件 ─────────────────────
+
+function PdfPageCanvas({ page, pageIndex, onSelect, highlights }: {
+  page: any
+  pageIndex: number
+  onSelect: () => void
+  highlights: Highlight[]
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const textLayerRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!textLayerRef.current || !page.textContent) return
+
+    const textContent = page.textContent
+    const viewport = { width: page.width, height: page.height }
+
+    // 构建文本层
+    const textDivs: HTMLDivElement[] = []
+    const textItems = textContent.items
+
+    for (let i = 0; i < textItems.length; i++) {
+      const item = textItems[i]
+      if (!item.str) continue
+
+      // transform: [scaleX, skewY, skewX, scaleY, translateX, translateY]
+      const tx = item.transform[4] // x 位置
+      const ty = item.transform[5] // y 位置（PDF 坐标系，从底部算起）
+      const fontHeight = item.height || item.transform[3] || 12
+
+      const div = document.createElement("div")
+      div.textContent = item.str
+      div.style.position = "absolute"
+      div.style.left = `${tx}px`
+      div.style.top = `${viewport.height - ty - fontHeight}px`
+      div.style.fontSize = `${fontHeight}px`
+      div.style.fontFamily = "sans-serif"
+      div.style.color = "transparent" // 透明，只用于选择
+      div.style.whiteSpace = "pre"
+      div.style.transformOrigin = "0 0"
+      div.style.webkitUserSelect = "text"
+      div.style.userSelect = "text"
+      div.style.cursor = "text"
+      div.style.lineHeight = "normal"
+
+      // 如果有字体变换（旋转等），简单处理
+      if (item.transform[1] || item.transform[2]) {
+        const a = item.transform[0]
+        const b = item.transform[1]
+        const c = item.transform[2]
+        const d = item.transform[3]
+        div.style.transform = `matrix(${a}, ${b}, ${c}, ${d}, 0, 0)`
+      }
+
+      textDivs.push(div)
+      textLayerRef.current.appendChild(div)
+    }
+
+    return () => {
+      if (textLayerRef.current) {
+        textLayerRef.current.innerHTML = ""
+      }
+    }
+  }, [page])
+
+  return (
+    <div
+      className="relative mb-4 shadow-lg"
+      style={{
+        width: page.width,
+        height: page.height,
+        background: "#fff",
+      }}
+      onMouseUp={onSelect}
+    >
+      {/* 背景图：保留原始排版和颜色 */}
+      <img
+        ref={canvasRef as any}
+        src={page.dataUrl}
+        alt={`第 ${pageIndex + 1} 页`}
+        className="absolute inset-0 w-full h-full select-none"
+        style={{ pointerEvents: "none" }}
+        draggable={false}
+      />
+
+      {/* 文本层：透明文字，用于选择 */}
+      <div
+        ref={textLayerRef}
+        className="absolute inset-0 select-text"
+        style={{
+          pointerEvents: "auto",
+          cursor: "text",
+        }}
+      />
+
+      {/* 高亮层：已保存的高亮 */}
+      {highlights.map((hl, i) => (
+        <div
+          key={i}
+          className="absolute opacity-40 rounded-sm"
+          style={{
+            left: hl.rect?.left || 0,
+            top: hl.rect?.top || 0,
+            width: hl.rect?.width || 100,
+            height: hl.rect?.height || 20,
+            background: hl.color,
+            pointerEvents: "none",
+          }}
+        />
+      ))}
     </div>
   )
 }
