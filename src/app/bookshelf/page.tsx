@@ -39,6 +39,7 @@ export default function BookshelfPage() {
   const [deleting, setDeleting] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
   const [uploadedFile, setUploadedFile] = useState<{ filePath: string; fileName: string } | null>(null)
+  const [dragOver, setDragOver] = useState(false)
   const [classifying, setClassifying] = useState(false)
   const [classifiedTheme, setClassifiedTheme] = useState<{ name: string; isNew: boolean } | null>(null)
   const [readingBook, setReadingBook] = useState<Book | null>(null)
@@ -64,9 +65,7 @@ export default function BookshelfPage() {
   const [searching, setSearching] = useState(false)
   const [showSearch, setShowSearch] = useState(false)
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
+  const uploadFile = async (file: File) => {
     setUploading(true)
     try {
       const form = new FormData()
@@ -85,8 +84,35 @@ export default function BookshelfPage() {
       }
     } catch {} finally {
       setUploading(false)
-      e.target.value = ""
     }
+  }
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    await uploadFile(file)
+    e.target.value = ""
+  }
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setDragOver(false)
+    if (uploading) return
+    const file = e.dataTransfer.files?.[0]
+    if (file) uploadFile(file)
+  }
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!uploading) setDragOver(true)
+  }
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setDragOver(false)
   }
 
   const handleDelete = async (id: string) => {
@@ -326,35 +352,57 @@ export default function BookshelfPage() {
               onChange={e => setFormData({ ...formData, notes: e.target.value })}
             />
 
-            {/* File upload */}
-            <div className="flex items-center gap-3 flex-wrap">
-              <label
-                className="flex items-center gap-2 rounded-xl px-4 py-2 text-sm border cursor-pointer transition-colors hover:bg-[var(--bg-hover)]"
-                style={{ borderColor: "var(--border)", color: "var(--text-muted)" }}
-              >
-                <Upload className="h-4 w-4" />
-                {uploading ? "上传中..." : uploadedFile ? "更换文件" : "上传 PDF/EPUB/TXT"}
-                <input
-                  type="file"
-                  accept=".pdf,.epub,.mobi,.fb2,.txt"
-                  onChange={handleFileUpload}
-                  disabled={uploading}
-                  className="hidden"
-                />
-              </label>
-              {uploading && <Loader2 className="h-4 w-4 animate-spin" style={{ color: "var(--sienna)" }} />}
+            {/* File upload - 拖拽区域 */}
+            <div
+              onDrop={handleDrop}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              className="rounded-xl border-2 border-dashed transition-all p-5 text-center cursor-pointer"
+              style={{
+                borderColor: dragOver ? "var(--sienna)" : "var(--border)",
+                background: dragOver ? "var(--sienna-light)" : "var(--bg-soft)",
+              }}
+              onClick={() => !uploading && (document.getElementById("bookshelf-file-input") as HTMLInputElement)?.click()}
+            >
+              <input
+                id="bookshelf-file-input"
+                type="file"
+                accept=".pdf,.epub,.mobi,.fb2,.txt"
+                onChange={handleFileUpload}
+                disabled={uploading}
+                className="hidden"
+              />
+              <div className="flex flex-col items-center gap-2">
+                <div
+                  className="w-10 h-10 rounded-full flex items-center justify-center"
+                  style={{ background: "var(--sienna-light)" }}
+                >
+                  {uploading
+                    ? <Loader2 className="h-5 w-5 animate-spin" style={{ color: "var(--sienna)" }} />
+                    : <Upload className="h-5 w-5" style={{ color: "var(--sienna)" }} />
+                  }
+                </div>
+                <p className="text-sm font-medium" style={{ color: "var(--text)" }}>
+                  {uploading ? "上传中..." : uploadedFile ? "更换文件（或拖拽新文件）" : "拖拽文件到此处，或点击选择"}
+                </p>
+                <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                  支持 PDF / EPUB / MOBI / TXT
+                </p>
+              </div>
               {uploadedFile && (
-                <span className="text-xs flex items-center gap-1" style={{ color: "var(--sienna-dark)" }}>
-                  <FileText className="h-3 w-3" />
-                  {uploadedFile.fileName}
-                  <button
-                    onClick={() => setUploadedFile(null)}
-                    className="ml-1 text-[10px] hover:underline"
-                    style={{ color: "var(--terracotta)" }}
-                  >
-                    移除
-                  </button>
-                </span>
+                <div className="mt-3 flex items-center justify-center gap-1">
+                  <span className="text-xs flex items-center gap-1 px-3 py-1 rounded-lg" style={{ color: "var(--sienna-dark)", background: "var(--bg-card)" }}>
+                    <FileText className="h-3 w-3" />
+                    {uploadedFile.fileName}
+                    <button
+                      onClick={(e) => { e.stopPropagation(); setUploadedFile(null) }}
+                      className="ml-1 text-[10px] hover:underline"
+                      style={{ color: "var(--terracotta)" }}
+                    >
+                      移除
+                    </button>
+                  </span>
+                </div>
               )}
             </div>
 

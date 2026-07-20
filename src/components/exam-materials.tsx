@@ -94,7 +94,13 @@ export function MaterialsTab({
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState("")
   const [extractProgress, setExtractProgress] = useState<ExtractProgress | null>(null)
+  const [dragOver, setDragOver] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // 多文件上传时的累计状态
+  const [batchInfo, setBatchInfo] = useState<{ total: number; current: number; fileName: string } | null>(null)
+  // 缓存多文件上传过程中累积的 subjects 和 materials
+  const batchAccumRef = useRef<{ subjects: ExamSubject[]; materials: StudyMaterial[] }>({ subjects: [], materials: [] })
 
   const subjectName = (id: string) => project.subjects.find(s => s.id === id)?.name || "未分类"
   const chapterName = (subjectId: string, chapterId: string) =>
@@ -106,55 +112,54 @@ export function MaterialsTab({
     return true
   })
 
-  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    setUploading(true)
-    setUploadError("")
-    setExtractProgress({ stage: "reading", message: "正在读取文件...", percent: 5 })
+  /** 处理单个文件：提取内容、生成知识树、返回新增的 subjects 和 material */
+  async function processOneFile(
+    file: File,
+    existingSubjects: { id: string; name: string }[],
+    onProgress: (p: ExtractProgress) => void
+  ): Promise<{ subjects: ExamSubject[]; material: StudyMaterial }> {
+    const result = await extractFileContent(file, onProgress)
 
-    try {
-      // 客户端提取文件内容（支持 OCR）
-      const result = await extractFileContent(file, (p) => setExtractProgress(p))
+    const newMaterial: StudyMaterial = {
+      id: genId("mat"),
+      fileName: file.name,
+      fileType: result.fileType,
+      fileSize: file.size,
+      extractedText: result.text,
+      hasText: result.hasText,
+      highlights: [],
+      notes: [],
+      readProgress: 0,
+      createdAt: new Date().toISOString(),
+    }
 
-      const newMaterial: StudyMaterial = {
-        id: genId("mat"),
-        fileName: file.name,
-        fileType: result.fileType,
-        fileSize: file.size,
-        extractedText: result.text,
-        hasText: result.hasText,
-        highlights: [],
-        notes: [],
-        readProgress: 0,
-        createdAt: new Date().toISOString(),
-      }
+    // 缓存原始文件和渲染数据
+    fileCache.set(newMaterial.id, { file, pages: [] })
 
-      // 缓存原始文件和渲染数据
-      fileCache.set(newMaterial.id, { file, pages: [] })
+    const newSubjects: ExamSubject[] = []
 
-      // 从资料内容 AI 自动生成知识树
-      if (result.hasText && result.text.length > 200) {
-        try {
-          setExtractProgress({ stage: "extracting", message: "AI 正在分析资料并生成知识树...", percent: 80 })
+    // 从资料内容 AI 自动生成知识树
+    if (result.hasText && result.text.length > 200) {
+      try {
+        onProgress({ stage: "extracting", message: "AI 正在分析资料并生成知识树...", percent: 80 })
 
-          const res = await fetch("/api/exam", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              action: "generate_knowledge_tree",
-              data: {
-                fileName: file.name,
-                text: result.text.substring(0, 8000),
-                existingSubjects: project.subjects.map(s => ({ id: s.id, name: s.name })),
-              },
-            }),
-          })
-          const d = await res.json()
+        const res = await fetch("/api/exam", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "generate_knowledge_tree",
+            data: {
+              fileName: file.name,
+              text: result.text.substring(0, 8000),
+              existingSubjects,
+            },
+          }),
+        })
+        const d = await res.json()
 
-          if (d.success && d.data?.subjects?.length > 0) {
-            // 将 AI 生成的科目和章节加入知识树
-            const newSubjects: ExamSubject[] = d.data.subjects.map((s: any) => ({
+        if (d.success && d.data?.subjects?.length > 0) {
+          for (const s of d.data.subjects as any[]) {
+            const subject: ExamSubject = {
               id: genId("subj"),
               name: s.name,
               chapters: (s.chapters || []).map((c: any) => ({
@@ -167,31 +172,31 @@ export function MaterialsTab({
                   mastery: "not_started" as const,
                   createdAt: new Date().toISOString(),
                 })),
-                source: "ai",
+                source: "ai" as const,
               })),
-            }))
-
-            // 关联资料归到第一个科目的第一章
-            newMaterial.subjectId = newSubjects[0].id
-            newMaterial.chapterId = newSubjects[0].chapters[0]?.id
-            newMaterial.autoClassified = true
-            newMaterial.classificationConfidence = 0.85
-
-            // 合并新老科目
-            const mergedSubjects = [...project.subjects, ...newSubjects]
-            update({
-              subjects: mergedSubjects,
-              materials: [newMaterial, ...(project.materials || [])],
-            })
-            return // 已更新，直接返回
+            }
+            newSubjects.push(subject)
           }
-        } catch {
-          // 生成失败，降级到普通添加
-        }
-      }
 
-      // 降级：知识树为空时创建默认科目
-      if (project.subjects.length === 0) {
+          // 关联资料归到第一个科目的第一章
+          newMaterial.subjectId = newSubjects[0].id
+          newMaterial.chapterId = newSubjects[0].chapters[0]?.id
+          newMaterial.autoClassified = true
+          newMaterial.classificationConfidence = 0.85
+        }
+      } catch {
+        // 生成失败，降级到普通添加
+      }
+    }
+
+    // 降级：知识树为空时创建默认科目
+    if (!newMaterial.subjectId) {
+      const baseSubjects = [...existingSubjects.map(s => {
+        const found = project.subjects.find(ps => ps.id === s.id)
+        return found
+      }).filter(Boolean) as ExamSubject[]]
+
+      if (baseSubjects.length === 0 && newSubjects.length === 0) {
         const defaultSubject: ExamSubject = {
           id: genId("subj"),
           name: "学习资料",
@@ -201,24 +206,100 @@ export function MaterialsTab({
             points: [],
           }],
         }
+        newSubjects.push(defaultSubject)
         newMaterial.subjectId = defaultSubject.id
         newMaterial.chapterId = defaultSubject.chapters[0].id
         newMaterial.autoClassified = true
         newMaterial.classificationConfidence = 0.5
-        update({
-          subjects: [defaultSubject],
-          materials: [newMaterial, ...(project.materials || [])],
-        })
+      } else if (newSubjects.length > 0) {
+        newMaterial.subjectId = newSubjects[0].id
+        newMaterial.chapterId = newSubjects[0].chapters[0]?.id
       } else {
-        update({ materials: [newMaterial, ...(project.materials || [])] })
+        // 归入第一个已有科目
+        newMaterial.subjectId = baseSubjects[0].id
+        newMaterial.chapterId = baseSubjects[0].chapters[0]?.id
       }
+    }
+
+    return { subjects: newSubjects, material: newMaterial }
+  }
+
+  /** 处理多文件上传 */
+  async function handleFiles(files: FileList | File[]) {
+    const fileArr = Array.from(files)
+    if (fileArr.length === 0) return
+
+    setUploading(true)
+    setUploadError("")
+    batchAccumRef.current = { subjects: [], materials: [] }
+    setBatchInfo({ total: fileArr.length, current: 0, fileName: fileArr[0].name })
+
+    try {
+      for (let i = 0; i < fileArr.length; i++) {
+        const file = fileArr[i]
+        setBatchInfo({ total: fileArr.length, current: i, fileName: file.name })
+        setExtractProgress({ stage: "reading", message: `正在处理 ${file.name}（${i + 1}/${fileArr.length}）...`, percent: 5 })
+
+        // 累计的已有科目（项目原有 + 本次批次新增）
+        const accumulatedSubjects = [
+          ...project.subjects,
+          ...batchAccumRef.current.subjects,
+        ].map(s => ({ id: s.id, name: s.name }))
+
+        const { subjects, material } = await processOneFile(file, accumulatedSubjects, (p) => {
+          setExtractProgress({
+            ...p,
+            message: `[${i + 1}/${fileArr.length}] ${p.message}`,
+          })
+        })
+
+        batchAccumRef.current.subjects.push(...subjects)
+        batchAccumRef.current.materials.push(material)
+      }
+
+      // 全部处理完成，一次性更新
+      const finalSubjects = [...project.subjects, ...batchAccumRef.current.subjects]
+      const finalMaterials = [...batchAccumRef.current.materials.reverse(), ...(project.materials || [])]
+      update({ subjects: finalSubjects, materials: finalMaterials })
+
+      setBatchInfo(null)
     } catch (err) {
       setUploadError("文件处理失败：" + (err instanceof Error ? err.message : "未知错误"))
     } finally {
       setUploading(false)
       setExtractProgress(null)
+      setBatchInfo(null)
       if (fileInputRef.current) fileInputRef.current.value = ""
     }
+  }
+
+  const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files
+    if (!files || files.length === 0) return
+    handleFiles(files)
+  }
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setDragOver(false)
+    if (uploading) return
+    const files = e.dataTransfer.files
+    if (files && files.length > 0) {
+      handleFiles(files)
+    }
+  }
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!uploading) setDragOver(true)
+  }
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setDragOver(false)
   }
 
   const handleDelete = (id: string) => {
@@ -261,28 +342,46 @@ export function MaterialsTab({
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <div className="flex items-center gap-3">
+            {/* 拖拽上传区域 */}
+            <div
+              onDrop={handleDrop}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onClick={() => !uploading && fileInputRef.current?.click()}
+              className="rounded-xl border-2 border-dashed transition-all cursor-pointer p-6 text-center"
+              style={{
+                borderColor: dragOver ? "var(--olive)" : "var(--border)",
+                background: dragOver ? "var(--olive-light)" : "var(--bg-soft)",
+              }}
+            >
               <input
                 ref={fileInputRef}
                 type="file"
                 accept=".pdf,.docx,.doc,.txt,.md,.png,.jpg,.jpeg,.gif,.bmp,.webp"
+                multiple
                 onChange={handleUpload}
                 className="hidden"
               />
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={uploading}
-                className="gap-2"
-                style={{ borderColor: "var(--olive)", color: "var(--olive-dark)" }}
-              >
-                {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                {uploading ? "上传中..." : "选择文件"}
-              </Button>
-              <span className="text-xs" style={{ color: "var(--text-muted)" }}>
-                支持 PDF（含扫描版）、Word、TXT、图片（OCR 识别）
-              </span>
+              <div className="flex flex-col items-center gap-2">
+                <div
+                  className="w-12 h-12 rounded-full flex items-center justify-center"
+                  style={{ background: "var(--olive-light)" }}
+                >
+                  {uploading
+                    ? <Loader2 className="h-6 w-6 animate-spin" style={{ color: "var(--olive-dark)" }} />
+                    : <Upload className="h-6 w-6" style={{ color: "var(--olive-dark)" }} />
+                  }
+                </div>
+                <p className="text-sm font-medium" style={{ color: "var(--text)" }}>
+                  {uploading
+                    ? (batchInfo ? `正在处理 ${batchInfo.current + 1}/${batchInfo.total}：${batchInfo.fileName}` : "上传中...")
+                    : "拖拽文件到此处，或点击选择"
+                  }
+                </p>
+                <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                  支持多文件同时上传 · PDF（含扫描版）、Word、TXT、图片（OCR 识别）
+                </p>
+              </div>
             </div>
             {extractProgress && (
               <div className="space-y-1.5">
