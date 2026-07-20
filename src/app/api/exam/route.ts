@@ -16,6 +16,10 @@ export async function POST(request: NextRequest) {
       return await generateQuiz(data)
     } else if (action === "extract_from_text") {
       return await extractFromText(data)
+    } else if (action === "classify_material") {
+      return await classifyMaterial(data)
+    } else if (action === "ask") {
+      return await askAboutMaterial(data)
     }
 
     return NextResponse.json({ error: "未知操作" }, { status: 400 })
@@ -439,5 +443,136 @@ ${text.slice(0, 6000)}`
   } catch (err) {
     if (err instanceof GatewayOfflineError) throw err
     return NextResponse.json({ error: "提取失败" }, { status: 500 })
+  }
+}
+
+// ─── 资料自动分类 ──────────────────────
+
+async function classifyMaterial(data: {
+  fileName: string
+  text: string
+  subjects: { id: string; name: string; chapters: { id: string; name: string }[] }[]
+}) {
+  const { fileName, text, subjects } = data
+
+  if (!subjects || subjects.length === 0) {
+    return NextResponse.json({
+      success: true,
+      data: { subjectId: undefined, chapterId: undefined, confidence: 0 },
+    })
+  }
+
+  const subjectList = subjects.map(s =>
+    `${s.name}（ID: ${s.id}）${s.chapters.length > 0 ? "，章节：" + s.chapters.map(c => c.name).join("、") : ""}`
+  ).join("\n")
+
+  const systemPrompt = `你是一个资料分类助手。根据文件名和内容，判断这份资料属于哪个科目和章节。
+返回 JSON 格式：
+{"subjectId": "科目ID", "chapterId": "章节ID或null", "confidence": 0.0-1.0, "reason": "分类理由"}
+不要加 markdown 代码块标记。`
+
+  const userPrompt = `文件名：${fileName}
+资料内容（前2000字）：
+${(text || "").substring(0, 2000)}
+
+可选科目列表：
+${subjectList}`
+
+  try {
+    const result = await callAgent({
+      systemPrompt: enhancePrompt(systemPrompt),
+      userInput: userPrompt,
+      temperature: 0.2,
+      maxTokens: 1024,
+    })
+
+    const match = result.match(/\{[\s\S]*\}/)
+    if (match) {
+      const parsed = JSON.parse(match[0])
+      return NextResponse.json({ success: true, data: parsed })
+    }
+  } catch (err) {
+    if (err instanceof GatewayOfflineError) throw err
+  }
+
+  // 回退：返回第一个科目
+  return NextResponse.json({
+    success: true,
+    data: {
+      subjectId: subjects[0].id,
+      chapterId: subjects[0].chapters[0]?.id,
+      confidence: 0.5,
+    },
+  })
+}
+
+// ─── 基于资料的 AI 问答 ──────────────────────
+
+async function askAboutMaterial(data: {
+  materialName: string
+  materialText: string
+  question: string
+  history?: { role: string; content: string }[]
+}) {
+  const { materialName, materialText, question, history = [] } = data
+
+  if (!question?.trim()) {
+    return NextResponse.json({ success: false, error: "请输入问题" }, { status: 400 })
+  }
+
+  // 截取资料内容（最多 6000 字，避免超出 token 限制）
+  const contextText = (materialText || "").substring(0, 6000)
+
+  const systemPrompt = `你是一个学习助手，用户正在阅读一份学习资料，遇到了不懂的问题来问你。
+
+## 回答原则
+- 基于资料内容回答，资料里有的要准确引用
+- 资料里没有的，可以用你的知识补充，但要说明"资料里没提到，我补充一下"
+- 用通俗易懂的语言解释，像老师给学生讲题一样
+- 如果用户问的是具体知识点，要讲清楚是什么、为什么、怎么用
+- 不要用 "**粗体**" 做强调
+- 不要列编号列表，用段落自然展开
+- 回答要详尽但有重点，问到什么答什么
+
+## 返回格式
+返回 JSON：{"reply": "回答内容"}
+不要加 markdown 代码块标记`
+
+  let historyStr = ""
+  if (history.length > 0) {
+    historyStr = `## 之前的对话\n\n${history.map(m =>
+      `${m.role === "user" ? "用户" : "助手"}: ${m.content}`
+    ).join("\n\n")}\n\n`
+  }
+
+  const userInput = `## 当前阅读的资料
+资料名称：${materialName}
+
+资料内容：
+${contextText || "（该资料暂无可提取的文本内容）"}
+
+${historyStr}## 用户问题
+${question}`
+
+  try {
+    const result = await callAgent({
+      systemPrompt: enhancePrompt(systemPrompt),
+      userInput,
+      temperature: 0.4,
+      maxTokens: 4096,
+    })
+
+    let reply = result
+    try {
+      const parsed = JSON.parse(result)
+      if (parsed.reply) reply = parsed.reply
+    } catch {
+      // 非 JSON 格式直接使用原文
+    }
+
+    return NextResponse.json({ success: true, data: { reply } })
+  } catch (err) {
+    if (err instanceof GatewayOfflineError) throw err
+    return NextResponse.json({ error: "AI 回答失败" }, { status: 500 })
   }
 }

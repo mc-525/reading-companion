@@ -10,7 +10,7 @@ import {
   Upload, FileText, BookOpen, Trash2, X, Plus,
   Clock, ChevronDown, ChevronRight, Palette, Pencil,
   Highlighter, Search, Folder, Tag, Sparkles, Loader2,
-  ArrowLeft, Save,
+  ArrowLeft, Save, MessageSquare, Send, Bot, User,
 } from "lucide-react"
 import {
   genId,
@@ -21,6 +21,7 @@ import {
   type ExamSubject,
   type ExamChapter,
 } from "@/lib/exam-store"
+import { extractFileContent, type ExtractProgress } from "@/lib/file-extract"
 
 const HIGHLIGHT_COLORS = [
   { name: "黄色", value: "#FFEB3B", bg: "bg-yellow-200" },
@@ -53,6 +54,7 @@ export function MaterialsTab({
   const [search, setSearch] = useState("")
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState("")
+  const [extractProgress, setExtractProgress] = useState<ExtractProgress | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const subjectName = (id: string) => project.subjects.find(s => s.id === id)?.name || "未分类"
@@ -70,29 +72,27 @@ export function MaterialsTab({
     if (!file) return
     setUploading(true)
     setUploadError("")
+    setExtractProgress({ stage: "reading", message: "正在读取文件...", percent: 5 })
 
     try {
-      const formData = new FormData()
-      formData.append("file", file)
+      // 客户端提取文件内容（支持 OCR）
+      const result = await extractFileContent(file, (p) => setExtractProgress(p))
 
-      const res = await fetch("/api/exam/upload", { method: "POST", body: formData })
-      const d = await res.json()
+      const newMaterial: StudyMaterial = {
+        id: genId("mat"),
+        fileName: file.name,
+        fileType: result.fileType,
+        fileSize: file.size,
+        extractedText: result.text,
+        hasText: result.hasText,
+        highlights: [],
+        notes: [],
+        readProgress: 0,
+        createdAt: new Date().toISOString(),
+      }
 
-      if (d.success) {
-        const newMaterial: StudyMaterial = {
-          id: genId("mat"),
-          fileName: file.name,
-          filePath: d.data.filePath,
-          fileType: file.name.split(".").pop() || "unknown",
-          fileSize: file.size,
-          extractedText: d.data.extractedText || "",
-          hasText: d.data.hasText || false,
-          highlights: [],
-          notes: [],
-          readProgress: 0,
-          createdAt: new Date().toISOString(),
-        }
-
+      // AI 自动分类
+      if (result.hasText && project.subjects.length > 0) {
         try {
           const classifyRes = await fetch("/api/exam", {
             method: "POST",
@@ -101,10 +101,11 @@ export function MaterialsTab({
               action: "classify_material",
               data: {
                 fileName: file.name,
-                text: d.data.extractedText || "",
+                text: result.text.substring(0, 2000),
                 subjects: project.subjects.map(s => ({
+                  id: s.id,
                   name: s.name,
-                  chapters: s.chapters.map(c => ({ name: c.name })),
+                  chapters: s.chapters.map(c => ({ id: c.id, name: c.name })),
                 })),
               },
             }),
@@ -117,15 +118,14 @@ export function MaterialsTab({
             newMaterial.classificationConfidence = classifyData.data.confidence
           }
         } catch { /* 分类失败不影响上传 */ }
-
-        update({ materials: [newMaterial, ...(project.materials || [])] })
-      } else {
-        setUploadError(d.error || "上传失败")
       }
-    } catch {
-      setUploadError("上传失败")
+
+      update({ materials: [newMaterial, ...(project.materials || [])] })
+    } catch (err) {
+      setUploadError("文件处理失败：" + (err instanceof Error ? err.message : "未知错误"))
     } finally {
       setUploading(false)
+      setExtractProgress(null)
       if (fileInputRef.current) fileInputRef.current.value = ""
     }
   }
@@ -189,15 +189,32 @@ export function MaterialsTab({
                 {uploading ? "上传中..." : "选择文件"}
               </Button>
               <span className="text-xs" style={{ color: "var(--text-muted)" }}>
-                支持 PDF、Word、TXT、图片（最大 30MB）
+                支持 PDF（含扫描版）、Word、TXT、图片（OCR 识别）
               </span>
             </div>
-            {uploadError && <p className="text-xs" style={{ color: "var(--terracotta)" }}>{uploadError}</p>}
-            {project.subjects.length > 0 && (
-              <p className="text-xs" style={{ color: "var(--text-light)" }}>
-                💡 上传后 AI 会自动分类到知识树中
-              </p>
+            {extractProgress && (
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2 text-xs" style={{ color: "var(--olive-dark)" }}>
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  <span>{extractProgress.message}</span>
+                  {extractProgress.percent !== undefined && (
+                    <span className="ml-auto font-medium">{extractProgress.percent}%</span>
+                  )}
+                </div>
+                {extractProgress.percent !== undefined && (
+                  <div className="h-1.5 rounded-full overflow-hidden" style={{ background: "var(--bg-soft)" }}>
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{ width: `${extractProgress.percent}%`, background: "var(--olive)" }}
+                    />
+                  </div>
+                )}
+              </div>
             )}
+            {uploadError && <p className="text-xs" style={{ color: "var(--terracotta)" }}>{uploadError}</p>}
+            <p className="text-xs" style={{ color: "var(--text-light)" }}>
+              💡 上传后 AI 会自动分类到知识树，阅读时可随时问 AI 问题
+            </p>
           </CardContent>
         </Card>
 
@@ -378,6 +395,13 @@ function MaterialReader({
   const [editChapterId, setEditChapterId] = useState(material.chapterId || "")
   const textRef = useRef<HTMLDivElement>(null)
 
+  // AI 问答状态
+  const [showAiChat, setShowAiChat] = useState(false)
+  const [aiMessages, setAiMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([])
+  const [aiInput, setAiInput] = useState("")
+  const [aiLoading, setAiLoading] = useState(false)
+  const chatEndRef = useRef<HTMLDivElement>(null)
+
   const subjectName = (id: string) => project.subjects.find(s => s.id === id)?.name || "未分类"
   const getSubjectChapters = (subjectId: string) =>
     project.subjects.find(s => s.id === subjectId)?.chapters || []
@@ -451,6 +475,44 @@ function MaterialReader({
     setEditingClassification(false)
   }
 
+  // AI 问答
+  const askAi = async () => {
+    const q = aiInput.trim()
+    if (!q || aiLoading) return
+
+    const userMsg = { role: "user" as const, content: q }
+    setAiMessages(prev => [...prev, userMsg])
+    setAiInput("")
+    setAiLoading(true)
+
+    try {
+      const res = await fetch("/api/exam", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "ask",
+          data: {
+            materialName: material.fileName,
+            materialText: material.extractedText,
+            question: q,
+            history: aiMessages.slice(-6).map(m => ({ role: m.role, content: m.content })),
+          },
+        }),
+      })
+      const d = await res.json()
+      if (d.success && d.data?.reply) {
+        setAiMessages(prev => [...prev, { role: "assistant", content: d.data.reply }])
+      } else {
+        setAiMessages(prev => [...prev, { role: "assistant", content: "抱歉，我暂时无法回答这个问题，请稍后再试。" }])
+      }
+    } catch {
+      setAiMessages(prev => [...prev, { role: "assistant", content: "网络错误，请检查连接后重试。" }])
+    } finally {
+      setAiLoading(false)
+      setTimeout(() => chatEndRef.current?.scrollIntoView({ behavior: "smooth" }), 100)
+    }
+  }
+
   const displayText = material.extractedText || "（该资料暂无可提取的文本内容）"
 
   return (
@@ -510,6 +572,16 @@ function MaterialReader({
           )}
         </div>
 
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setShowAiChat(!showAiChat)}
+          className="gap-1"
+          style={showAiChat ? { borderColor: "var(--lavender)", color: "var(--lavender)" } : {}}
+        >
+          <Bot className="h-4 w-4" /> AI 问答
+        </Button>
+
         <Button variant="outline" size="sm" onClick={() => setShowNoteEditor(true)} className="gap-1">
           <Pencil className="h-4 w-4" /> 笔记
         </Button>
@@ -530,6 +602,111 @@ function MaterialReader({
             {displayText}
           </div>
         </div>
+
+        {/* AI 问答面板 */}
+        {showAiChat && (
+          <div className="w-96 border-l flex flex-col" style={{ borderColor: "var(--border-light)", background: "var(--bg-card)" }}>
+            <div className="flex items-center justify-between p-3 border-b" style={{ borderColor: "var(--border-light)" }}>
+              <h3 className="text-sm font-medium flex items-center gap-2" style={{ color: "var(--text)" }}>
+                <Bot className="h-4 w-4" style={{ color: "var(--lavender)" }} /> AI 学习助手
+              </h3>
+              <button onClick={() => setShowAiChat(false)} style={{ color: "var(--text-light)" }}>
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* 消息列表 */}
+            <div className="flex-1 overflow-y-auto p-3 space-y-3">
+              {aiMessages.length === 0 ? (
+                <div className="text-center py-8">
+                  <Bot className="h-8 w-8 mx-auto" style={{ color: "var(--lavender)" }} />
+                  <p className="mt-2 text-xs" style={{ color: "var(--text-muted)" }}>
+                    有什么不懂的？直接问 AI 吧
+                  </p>
+                  <p className="mt-1 text-[10px]" style={{ color: "var(--text-light)" }}>
+                    AI 会基于这份资料的内容来回答你的问题
+                  </p>
+                  <div className="mt-3 space-y-1.5 text-left">
+                    {["这份资料的核心观点是什么？", "帮我解释一下第一节的内容", "有哪些重点需要记忆？"].map(s => (
+                      <button
+                        key={s}
+                        onClick={() => setAiInput(s)}
+                        className="block w-full text-left text-[11px] px-2.5 py-1.5 rounded-lg border hover:opacity-80 transition-opacity"
+                        style={{ borderColor: "var(--border-light)", color: "var(--text-muted)" }}
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                aiMessages.map((msg, i) => (
+                  <div key={i} className={`flex gap-2 ${msg.role === "user" ? "flex-row-reverse" : ""}`}>
+                    <div
+                      className="w-6 h-6 rounded-full flex items-center justify-center shrink-0"
+                      style={{
+                        background: msg.role === "user" ? "var(--olive-light)" : "var(--lavender-light)",
+                      }}
+                    >
+                      {msg.role === "user"
+                        ? <User className="h-3 w-3" style={{ color: "var(--olive-dark)" }} />
+                        : <Bot className="h-3 w-3" style={{ color: "var(--lavender)" }} />
+                      }
+                    </div>
+                    <div
+                      className="flex-1 rounded-lg p-2.5 text-xs leading-relaxed whitespace-pre-wrap"
+                      style={{
+                        background: msg.role === "user" ? "var(--olive-light)" : "var(--bg-soft)",
+                        color: "var(--text)",
+                        maxWidth: "calc(100% - 36px)",
+                      }}
+                    >
+                      {msg.content}
+                    </div>
+                  </div>
+                ))
+              )}
+              {aiLoading && (
+                <div className="flex gap-2">
+                  <div className="w-6 h-6 rounded-full flex items-center justify-center shrink-0" style={{ background: "var(--lavender-light)" }}>
+                    <Bot className="h-3 w-3" style={{ color: "var(--lavender)" }} />
+                  </div>
+                  <div className="flex-1 rounded-lg p-2.5 text-xs" style={{ background: "var(--bg-soft)" }}>
+                    <Loader2 className="h-3 w-3 animate-spin inline mr-1" style={{ color: "var(--lavender)" }} />
+                    正在思考...
+                  </div>
+                </div>
+              )}
+              <div ref={chatEndRef} />
+            </div>
+
+            {/* 输入框 */}
+            <div className="p-3 border-t" style={{ borderColor: "var(--border-light)" }}>
+              <div className="flex gap-2">
+                <Textarea
+                  value={aiInput}
+                  onChange={e => setAiInput(e.target.value)}
+                  onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); askAi() } }}
+                  placeholder="输入你的问题..."
+                  className="flex-1 min-h-[40px] max-h-[120px] text-xs resize-none"
+                  disabled={aiLoading}
+                />
+                <Button
+                  size="sm"
+                  onClick={askAi}
+                  disabled={!aiInput.trim() || aiLoading}
+                  className="self-end"
+                  style={{ background: "var(--lavender)" }}
+                >
+                  <Send className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+              <p className="text-[10px] mt-1.5" style={{ color: "var(--text-light)" }}>
+                按 Enter 发送，Shift+Enter 换行
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* 右侧边栏：高亮和笔记 */}
         <div className="w-80 border-l overflow-y-auto" style={{ borderColor: "var(--border-light)", background: "var(--bg-soft)" }}>
