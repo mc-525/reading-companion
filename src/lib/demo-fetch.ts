@@ -1125,6 +1125,54 @@ export function initDemoFetch() {
           })
         }
 
+        if (action === "classify_material") {
+          const { fileName, text, subjects } = body.data || {}
+          const subjectList = subjects || []
+
+          let subjectId: string | undefined
+          let chapterId: string | undefined
+          let confidence = 0.7
+
+          if (subjectList.length > 0) {
+            const lowerName = fileName?.toLowerCase() || ""
+            const lowerText = (text || "").toLowerCase()
+
+            for (let i = 0; i < subjectList.length; i++) {
+              const s = subjectList[i]
+              if (lowerName.includes(s.name.toLowerCase()) || lowerText.includes(s.name.toLowerCase())) {
+                subjectId = s.id || `subj_${i}`
+                if (s.chapters && s.chapters.length > 0) {
+                  const firstChapter = s.chapters[0]
+                  chapterId = firstChapter.id || `chap_${i}_0`
+                }
+                confidence = 0.85
+                break
+              }
+            }
+
+            if (!subjectId) {
+              const first = subjectList[0]
+              subjectId = first.id || "subj_0"
+              if (first.chapters && first.chapters.length > 0) {
+                chapterId = first.chapters[0].id || "chap_0_0"
+              }
+              confidence = 0.6
+            }
+          }
+
+          return jsonResponse({
+            success: true,
+            data: {
+              subjectId,
+              chapterId,
+              confidence,
+              reason: subjectList.length > 0
+                ? "根据文件名和内容特征，AI 自动匹配到最相关的知识分类"
+                : "当前知识树为空，请先创建科目和章节",
+            },
+          })
+        }
+
         return jsonResponse({ success: true, data: [] })
       }
 
@@ -1136,7 +1184,39 @@ export function initDemoFetch() {
             fileName: "demo-study-material.pdf",
             filePath: `demo-${Date.now()}.pdf`,
             fileType: "pdf",
-            extractedText: "这是一份示例学习资料的文本内容，包含了考试相关的知识点和练习题。通过阅读这份资料，你可以了解考试的重点内容和答题技巧。",
+            extractedText: `第一章 学习方法概述
+
+学习是人类获取知识和技能的重要途径。掌握科学的学习方法，可以事半功倍，提高学习效率。
+
+第一节 主动学习
+主动学习是指学习者主动参与学习过程，而不是被动接受知识。研究表明，主动学习的记忆留存率远高于被动学习。主动学习的方法包括：
+1. 提出问题：在学习前先思考自己想知道什么
+2. 做笔记：用自己的话记录重点内容
+3. 讨论交流：与他人分享学习心得
+4. 实践应用：将知识运用到实际中
+
+第二节 记忆规律
+根据艾宾浩斯遗忘曲线，人的记忆会随着时间的推移而逐渐衰退。因此，及时复习非常重要。建议的复习间隔是：
+- 学习后24小时内第一次复习
+- 第3天第二次复习
+- 第7天第三次复习
+- 第15天第四次复习
+- 第30天第五次复习
+
+第三节 时间管理
+合理安排学习时间是提高效率的关键。番茄工作法是一种有效的时间管理方法：每25分钟为一个工作周期，专注学习后休息5分钟。每4个周期后休息15-30分钟。
+
+第二章 知识体系构建
+知识不是孤立的，而是相互联系的。构建完整的知识体系可以帮助我们更好地理解和记忆。
+
+第一节 思维导图
+思维导图是一种可视化的知识组织工具，通过中心主题向外发散分支，展示知识之间的关联。
+
+第二节 归纳总结
+定期对所学知识进行归纳总结，找出其中的规律和联系，有助于形成系统的知识结构。
+
+结语
+学习是一个持续的过程，需要耐心和坚持。希望这些方法能帮助你在学习道路上取得更好的成绩。`,
             hasText: true,
           },
         })

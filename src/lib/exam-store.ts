@@ -74,6 +74,45 @@ export interface StudyPlanRecord {
   createdAt: string
 }
 
+export interface Highlight {
+  id: string
+  start: number
+  end: number
+  text: string
+  color: string
+  note?: string
+  createdAt: string
+}
+
+export interface StudyNote {
+  id: string
+  materialId: string
+  content: string
+  linkedHighlightId?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface StudyMaterial {
+  id: string
+  fileName: string
+  filePath?: string
+  fileType: string
+  fileSize?: number
+  extractedText: string
+  hasText: boolean
+  subjectId?: string
+  chapterId?: string
+  pointId?: string
+  autoClassified?: boolean
+  classificationConfidence?: number
+  highlights: Highlight[]
+  notes: StudyNote[]
+  readProgress: number
+  lastReadAt?: string
+  createdAt: string
+}
+
 export interface ExamTarget {
   examType: string
   examDate: string
@@ -91,6 +130,7 @@ export interface ExamProject {
   sessions: StudySession[]
   mockExams: MockExam[]
   studyPlans: StudyPlanRecord[]
+  materials: StudyMaterial[]
   createdAt: string
 }
 
@@ -134,6 +174,7 @@ export function getExamData(): ExamData {
             sessions: oldData.sessions || [],
             mockExams: oldData.mockExams || [],
             studyPlans: [],
+            materials: [],
             createdAt: new Date().toISOString(),
           }]
         : []
@@ -177,6 +218,7 @@ export function createProject(target: ExamTarget, subjects: ExamSubject[]): Exam
     sessions: [],
     mockExams: [],
     studyPlans: [],
+    materials: [],
     createdAt: new Date().toISOString(),
   }
 }

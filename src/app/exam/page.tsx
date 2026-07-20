@@ -18,12 +18,13 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { MaterialsTab } from "@/components/exam-materials"
 import {
   GraduationCap, Target, Clock, BookOpen, ChevronRight, ChevronDown,
   Plus, Trash2, Sparkles, Loader2, Brain, BarChart3, ListChecks, AlertCircle,
   CheckCircle2, XCircle, Edit3, X, CalendarDays, Award, TrendingUp, Zap,
   Layers, NotebookPen, ClipboardCheck, Upload, FileText, HelpCircle,
-  Lock, Unlock, Save,
+  Lock, Unlock, Save, Pencil, Palette,
 } from "lucide-react"
 import {
   getExamData, saveExamData, genId, scheduleNextReview,
@@ -32,9 +33,10 @@ import {
   type ExamData, type ExamProject, type ExamSubject, type ExamChapter,
   type KnowledgePoint, type MasteryLevel, type WrongQuestion,
   type StudySession, type MockExam, type ExamTarget,
+  type StudyMaterial, type Highlight, type StudyNote,
 } from "@/lib/exam-store"
 
-type TabKey = "tree" | "wrong" | "plan" | "stats" | "quiz"
+type TabKey = "tree" | "wrong" | "materials" | "plan" | "stats" | "quiz"
 
 const MASTERY_META: Record<MasteryLevel, { label: string; color: string; bg: string }> = {
   not_started: { label: "未开始", color: "var(--slate)", bg: "var(--slate-light)" },
@@ -50,6 +52,7 @@ const SESSION_TYPE_LABELS: Record<StudySession["type"], string> = {
 const TABS: { key: TabKey; label: string; icon: typeof Layers }[] = [
   { key: "tree", label: "知识树", icon: Layers },
   { key: "wrong", label: "错题本", icon: NotebookPen },
+  { key: "materials", label: "资料学习", icon: BookOpen },
   { key: "quiz", label: "资料抽查", icon: ClipboardCheck },
   { key: "plan", label: "学习计划", icon: Target },
   { key: "stats", label: "统计复盘", icon: BarChart3 },
@@ -506,6 +509,7 @@ function MainView({
 
       {activeTab === "tree" && <KnowledgeTreeTab data={project} update={update} />}
       {activeTab === "wrong" && <WrongQuestionsTab data={project} update={update} />}
+      {activeTab === "materials" && <MaterialsTab data={project} update={update} />}
       {activeTab === "quiz" && <QuizTab data={project} update={update} />}
       {activeTab === "plan" && <PlanTab data={project} update={update} />}
       {activeTab === "stats" && <StatsTab data={project} update={update} />}
