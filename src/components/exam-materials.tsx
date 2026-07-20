@@ -24,8 +24,43 @@ import {
 } from "@/lib/exam-store"
 import { extractFileContent, type ExtractProgress } from "@/lib/file-extract"
 
-// 内存中缓存原始 File 对象，用于 PDF 原版展示（不持久化到 localStorage）
-const fileCache = new Map<string, File>()
+// 内存中缓存原始 File 对象和渲染后的页面数据
+const fileCache = new Map<string, { file: File; pages: any[] }>()
+
+// 从 sessionStorage 恢复缓存（页面刷新后）
+function restoreCache() {
+  try {
+    const cached = sessionStorage.getItem("exam-pdf-cache")
+    if (cached) {
+      const data = JSON.parse(cached) as Record<string, { pages: any[] }>
+      for (const [id, item] of Object.entries(data)) {
+        if (item.pages && item.pages.length > 0) {
+          fileCache.set(id, { file: null as any, pages: item.pages })
+        }
+      }
+    }
+  } catch {
+    // 忽略解析错误
+  }
+}
+
+// 保存缓存到 sessionStorage
+function saveCache() {
+  try {
+    const data: Record<string, { pages: any[] }> = {}
+    fileCache.forEach((value, key) => {
+      if (value.pages && value.pages.length > 0) {
+        data[key] = { pages: value.pages }
+      }
+    })
+    sessionStorage.setItem("exam-pdf-cache", JSON.stringify(data))
+  } catch {
+    // 忽略存储错误
+  }
+}
+
+// 初始化恢复缓存
+restoreCache()
 
 const HIGHLIGHT_COLORS = [
   { name: "黄色", value: "#FFEB3B", bg: "bg-yellow-200" },
@@ -95,8 +130,8 @@ export function MaterialsTab({
         createdAt: new Date().toISOString(),
       }
 
-      // 缓存原始文件，用于 PDF 原版展示
-      fileCache.set(newMaterial.id, file)
+      // 缓存原始文件和渲染数据
+      fileCache.set(newMaterial.id, { file, pages: [] })
 
       // 从资料内容 AI 自动生成知识树
       if (result.hasText && result.text.length > 200) {
@@ -129,7 +164,7 @@ export function MaterialsTab({
                   id: genId("point"),
                   title: p.title,
                   content: p.content || "",
-                  mastery: "unlearned",
+                  mastery: "not_started" as const,
                   createdAt: new Date().toISOString(),
                 })),
                 source: "ai",
@@ -452,9 +487,9 @@ function MaterialReader({
   const [editChapterId, setEditChapterId] = useState(material.chapterId || "")
   const textRef = useRef<HTMLDivElement>(null)
 
-  // 阅读模式：book=书籍式排版，original=PDF原版展示
+  // PDF 使用原版模式（保留原始排版和颜色），非PDF使用书籍模式
   const isPdf = material.fileType === "pdf"
-  const [readMode, setReadMode] = useState<"book" | "original">(isPdf ? "book" : "book")
+  const readMode = isPdf ? "original" : "book" as const
 
   // AI 问答状态
   const [showAiChat, setShowAiChat] = useState(false)
@@ -661,31 +696,7 @@ function MaterialReader({
           )}
         </div>
 
-        {/* 阅读模式切换（仅 PDF 显示） */}
-        {isPdf && (
-          <div className="flex items-center gap-1 p-1 rounded-lg" style={{ background: "var(--bg-soft)" }}>
-            <button
-              onClick={() => setReadMode("book")}
-              className="flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium transition-all"
-              style={readMode === "book"
-                ? { background: "var(--bg-card)", color: "var(--olive-dark)", boxShadow: "var(--shadow-sm)" }
-                : { color: "var(--text-muted)" }}
-              title="书籍式排版"
-            >
-              <BookType className="h-3.5 w-3.5" /> 书籍
-            </button>
-            <button
-              onClick={() => setReadMode("original")}
-              className="flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium transition-all"
-              style={readMode === "original"
-                ? { background: "var(--bg-card)", color: "var(--olive-dark)", boxShadow: "var(--shadow-sm)" }
-                : { color: "var(--text-muted)" }}
-              title="保持 PDF 原始排版"
-            >
-              <FileImage className="h-3.5 w-3.5" /> 原版
-            </button>
-          </div>
-        )}
+
 
         <Button
           variant="outline"
@@ -1051,75 +1062,130 @@ function PdfOriginalView({ materialId, fileName, highlights, onAddHighlight, sel
   const [error, setError] = useState("")
   const [loadedCount, setLoadedCount] = useState(0)
   const [totalPages, setTotalPages] = useState(0)
-  const [scale, setScale] = useState(1.5)
+  const [scale, setScale] = useState(() => {
+    const saved = sessionStorage.getItem("exam-pdf-scale")
+    return saved ? parseFloat(saved) : 1.5
+  })
   const containerRef = useRef<HTMLDivElement>(null)
+  const renderIdRef = useRef(0)
+  const renderedSetRef = useRef<Set<number>>(new Set())
+  const pdfRef = useRef<any>(null)
 
   useEffect(() => {
-    let cancelled = false
+    sessionStorage.setItem("exam-pdf-scale", scale.toString())
+  }, [scale])
 
-    async function renderPdf() {
-      const file = fileCache.get(materialId)
-      if (!file) {
+  useEffect(() => {
+    const cached = fileCache.get(materialId)
+    if (cached && cached.pages.length > 0) {
+      setPages(cached.pages)
+      setTotalPages(cached.pages.length)
+      setLoadedCount(cached.pages.length)
+      setLoading(false)
+      renderedSetRef.current = new Set(cached.pages.map(p => p.pageNum))
+      return
+    }
+
+    let cancelled = false
+    const currentRenderId = ++renderIdRef.current
+
+    async function initPdf() {
+      const cachedData = fileCache.get(materialId)
+      if (!cachedData || !cachedData.file) {
         setError("原始文件不可用（刷新页面后会丢失，请重新上传）")
         setLoading(false)
         return
       }
 
       try {
-        setLoading(true)
         const pdfjs: any = await import("pdfjs-dist")
         pdfjs.GlobalWorkerOptions.workerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`
 
-        const arrayBuffer = await file.arrayBuffer()
+        const arrayBuffer = await cachedData.file.arrayBuffer()
         const pdf = await pdfjs.getDocument({ data: arrayBuffer }).promise
-        const numPages = pdf.numPages
-        setTotalPages(numPages)
+        pdfRef.current = pdf
+        setTotalPages(pdf.numPages)
+        setLoading(false)
 
-        const renderedPages: any[] = []
-        for (let i = 1; i <= numPages; i++) {
-          if (cancelled) return
-
-          const page = await pdf.getPage(i)
-          const viewport = page.getViewport({ scale })
-
-          // 准备 canvas 和文本内容
-          const canvas = document.createElement("canvas")
-          const context = canvas.getContext("2d")!
-          canvas.width = viewport.width
-          canvas.height = viewport.height
-
-          await page.render({ canvasContext: context, viewport }).promise
-          const dataUrl = canvas.toDataURL("image/png")
-
-          // 获取文本内容（用于文本选择层）
-          const textContent = await page.getTextContent()
-
-          renderedPages.push({
-            pageNum: i,
-            dataUrl,
-            width: viewport.width,
-            height: viewport.height,
-            textContent,
-          })
-          setLoadedCount(i)
-          setPages([...renderedPages])
-
-          canvas.width = 0
-          canvas.height = 0
-        }
-
-        if (!cancelled) setLoading(false)
+        renderPages([1, 2, 3])
       } catch (err) {
-        if (!cancelled) {
-          setError("PDF 渲染失败：" + (err instanceof Error ? err.message : "未知错误"))
+        if (!cancelled && renderIdRef.current === currentRenderId) {
+          setError("PDF 加载失败：" + (err instanceof Error ? err.message : "未知错误"))
           setLoading(false)
         }
       }
     }
 
-    renderPdf()
+    initPdf()
     return () => { cancelled = true }
-  }, [materialId, scale])
+  }, [materialId])
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const pageNum = parseInt(entry.target.getAttribute("data-page") || "1")
+            const pagesToRender = [pageNum - 1, pageNum, pageNum + 1].filter(n => n > 0 && n <= totalPages)
+            if (pdfRef.current) {
+              renderPages(pagesToRender)
+            }
+          }
+        }
+      },
+      { rootMargin: "500px" }
+    )
+
+    const pageElements = containerRef.current?.querySelectorAll("[data-page]")
+    pageElements?.forEach(el => observer.observe(el))
+
+    return () => observer.disconnect()
+  }, [pages, totalPages])
+
+  async function renderPages(pageNums: number[]) {
+    if (!pdfRef.current) return
+
+    const pdf = pdfRef.current
+    const newPages: any[] = [...pages]
+
+    for (const i of pageNums) {
+      if (renderedSetRef.current.has(i)) continue
+      if (i < 1 || i > pdf.numPages) continue
+
+      const page = await pdf.getPage(i)
+      const viewport = page.getViewport({ scale })
+
+      const canvas = document.createElement("canvas")
+      const context = canvas.getContext("2d")!
+      canvas.width = viewport.width
+      canvas.height = viewport.height
+
+      await page.render({ canvasContext: context, viewport }).promise
+      const dataUrl = canvas.toDataURL("image/png")
+
+      const textContent = await page.getTextContent()
+
+      const pageData = {
+        pageNum: i,
+        dataUrl,
+        width: viewport.width,
+        height: viewport.height,
+        textContent,
+      }
+
+      newPages[i - 1] = pageData
+      renderedSetRef.current.add(i)
+      setLoadedCount(prev => Math.max(prev, i))
+    }
+
+    setPages(newPages)
+
+    const cacheEntry = fileCache.get(materialId)
+    if (cacheEntry) {
+      fileCache.set(materialId, { ...cacheEntry, pages: newPages })
+      saveCache()
+    }
+  }
 
   // 处理文本选择
   const handleTextSelection = (pageIndex: number) => {
@@ -1188,15 +1254,37 @@ function PdfOriginalView({ materialId, fileName, highlights, onAddHighlight, sel
       </div>
 
       {/* PDF 页面 */}
-      {pages.map((page, pageIdx) => (
-        <PdfPageCanvas
-          key={`${pageIdx}-${scale}`}
-          page={page}
-          pageIndex={pageIdx}
-          onSelect={() => handleTextSelection(pageIdx)}
-          highlights={highlights.filter(h => h.pageIndex === pageIdx)}
-        />
-      ))}
+      {Array.from({ length: totalPages }, (_, idx) => {
+        const page = pages[idx]
+        if (!page) {
+          return (
+            <div
+              key={idx}
+              data-page={idx + 1}
+              className="relative mb-4 shadow-lg"
+              style={{
+                width: 612 * scale,
+                height: 792 * scale,
+                background: "#fff",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Loader2 className="h-6 w-6 animate-spin" style={{ color: "#ccc" }} />
+            </div>
+          )
+        }
+        return (
+          <PdfPageCanvas
+            key={`${page.pageNum}-${scale}`}
+            page={page}
+            pageIndex={idx}
+            onSelect={() => handleTextSelection(idx)}
+            highlights={highlights.filter(h => h.pageIndex === idx)}
+          />
+        )
+      })}
 
       {loading && pages.length === 0 && (
         <div className="flex items-center justify-center h-96">

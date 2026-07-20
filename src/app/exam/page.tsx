@@ -520,8 +520,22 @@ function MainView({
 // ─── 知识树 Tab ───────────────────────────
 
 function KnowledgeTreeTab({ data, update }: { data: ExamProject; update: (patch: Partial<ExamProject>) => void }) {
-  const [expandedSubjects, setExpandedSubjects] = useState<Set<string>>(new Set())
-  const [expandedChapters, setExpandedChapters] = useState<Set<string>>(new Set())
+  const [expandedSubjects, setExpandedSubjects] = useState<Set<string>>(() => {
+    const saved = localStorage.getItem(`expanded-subjects-${data.id}`)
+    return saved ? new Set(JSON.parse(saved)) : new Set()
+  })
+  const [expandedChapters, setExpandedChapters] = useState<Set<string>>(() => {
+    const saved = localStorage.getItem(`expanded-chapters-${data.id}`)
+    return saved ? new Set(JSON.parse(saved)) : new Set()
+  })
+
+  useEffect(() => {
+    localStorage.setItem(`expanded-subjects-${data.id}`, JSON.stringify(Array.from(expandedSubjects)))
+  }, [expandedSubjects, data.id])
+
+  useEffect(() => {
+    localStorage.setItem(`expanded-chapters-${data.id}`, JSON.stringify(Array.from(expandedChapters)))
+  }, [expandedChapters, data.id])
   const [editingPoint, setEditingPoint] = useState<{ point: KnowledgePoint; subjectId: string; chapterId: string } | null>(null)
   const [showAddSubject, setShowAddSubject] = useState(false)
   const [newSubjectName, setNewSubjectName] = useState("")

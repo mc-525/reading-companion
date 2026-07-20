@@ -261,3 +261,70 @@
 [2026-07-13 13:27:41] Stale lock from PID=13592, taking over
 [2026-07-13 13:27:41] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
 [2026-07-13 13:27:43] Electron process started, PID=19716
+[2026-07-14 22:27:12] ========== Forest Electron Launcher Starting ==========
+[2026-07-14 22:27:12] Stale lock from PID=21240, taking over
+[2026-07-14 22:27:13] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-14 22:27:13] Electron process started, PID=23156
+[2026-07-15 08:57:24] ========== Forest Electron Launcher Starting ==========
+[2026-07-15 08:57:25] Stale lock from PID=6880, taking over
+[2026-07-15 08:57:26] Fresh boot detected, waiting 8s for system init...
+[2026-07-15 08:57:34] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-15 08:57:36] Electron process started, PID=15396
+[2026-07-15 12:52:51] ========== Forest Electron Launcher Starting ==========
+[2026-07-15 12:52:51] Stale lock from PID=14876, taking over
+[2026-07-15 12:52:51] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-15 12:52:52] Electron process started, PID=3100
+[2026-07-15 19:38:08] ========== Forest Electron Launcher Starting ==========
+[2026-07-15 19:38:08] Stale lock from PID=22280, taking over
+[2026-07-15 19:38:08] Fresh boot detected, waiting 8s for system init...
+[2026-07-15 19:38:16] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-15 19:38:17] Electron process started, PID=6464
+[2026-07-16 09:40:42] ========== Forest Electron Launcher Starting ==========
+[2026-07-16 09:40:43] Stale lock from PID=18584, taking over
+[2026-07-16 09:40:43] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-16 09:40:44] Electron process started, PID=18936
+[2026-07-16 16:04:22] ========== Forest Electron Launcher Starting ==========
+[2026-07-16 16:04:23] Stale lock from PID=5524, taking over
+[2026-07-16 16:04:23] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-16 16:04:24] Electron process started, PID=10448
+[2026-07-16 22:10:07] ========== Forest Electron Launcher Starting ==========
+[2026-07-16 22:10:07] Stale lock from PID=25820, taking over
+[2026-07-16 22:10:07] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-16 22:10:08] Electron process started, PID=14956
+[2026-07-16 22:27:35] ========== Forest Electron Launcher Starting ==========
+[2026-07-16 22:27:36] Stale lock from PID=10236, taking over
+[2026-07-16 22:27:36] Fresh boot detected, waiting 8s for system init...
+[2026-07-16 22:27:44] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-16 22:27:44] Electron process started, PID=3092
+[2026-07-17 08:59:42] ========== Forest Electron Launcher Starting ==========
+[2026-07-17 08:59:43] Stale lock from PID=23316, taking over
+[2026-07-17 08:59:43] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-17 08:59:43] Electron process started, PID=26396
+[2026-07-17 11:22:50] Electron exited with code 1073807364
+[2026-07-17 14:52:45] ========== Forest Electron Launcher Starting ==========
+[2026-07-17 14:52:46] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-17 14:52:46] Electron process started, PID=26792
+[2026-07-17 22:05:30] Electron exited with code 1073807364
+[2026-07-18 09:14:58] ========== Forest Electron Launcher Starting ==========
+[2026-07-18 09:15:00] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-18 09:15:02] Electron process started, PID=8380
+[2026-07-19 18:26:22] ========== Forest Electron Launcher Starting ==========
+[2026-07-19 18:26:22] Stale lock from PID=15336, taking over
+[2026-07-19 18:26:22] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-19 18:26:23] Electron process started, PID=24952
+[2026-07-20 09:03:59] ========== Forest Electron Launcher Starting ==========
+[2026-07-20 09:04:00] Stale lock from PID=9972, taking over
+[2026-07-20 09:04:00] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-20 09:04:01] Electron process started, PID=13244
+[2026-07-20 20:32:05] Electron exited with code 0
+[2026-07-20 20:36:53] ========== Forest Electron Launcher Starting ==========
+[2026-07-20 20:36:54] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-20 20:36:54] Electron process started, PID=13008
+[2026-07-20 21:23:50] ========== Forest Electron Launcher Starting ==========
+[2026-07-20 21:23:51] Stale lock from PID=13600, taking over
+[2026-07-20 21:23:51] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-20 21:23:51] Electron process started, PID=8692
+[2026-07-20 21:54:44] ========== Forest Electron Launcher Starting ==========
+[2026-07-20 21:54:44] Stale lock from PID=24192, taking over
+[2026-07-20 21:54:44] Launching: D:\GIT Node\node.exe C:\Users\30478\.openclaw\workspace\reading-companion\node_modules\electron\cli.js C:\Users\30478\.openclaw\workspace\reading-companion
+[2026-07-20 21:54:44] Electron process started, PID=4544
